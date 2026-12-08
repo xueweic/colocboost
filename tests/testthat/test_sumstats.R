@@ -133,7 +133,7 @@ test_that("colocboost runs with basic summary statistics format", {
 
   # Check if any of the expected warning patterns are present
   expect_true(
-    any(grepl("did not coverage", warnings))
+    any(grepl("did not converge", warnings))
   )
   
   # Test that we get a colocboost object
@@ -164,7 +164,7 @@ test_that("colocboost runs with HyPrColoc compatible format", {
 
   # Check if any of the expected warning patterns are present
   expect_true(
-    any(grepl("did not coverage", warnings))
+    any(grepl("did not converge", warnings))
   )
   
   # Test that we get a colocboost object
@@ -192,7 +192,7 @@ test_that("colocboost runs with matched LD matrices", {
 
   # Check if any of the expected warning patterns are present
   expect_true(
-    any(grepl("did not coverage", warnings))
+    any(grepl("did not converge", warnings))
   )
   
   # Test that we get a colocboost object
@@ -225,7 +225,7 @@ test_that("colocboost runs with dictionary-mapped LD matrices", {
 
   # Check if any of the expected warning patterns are present
   expect_true(
-    any(grepl("did not coverage", warnings))
+    any(grepl("did not converge", warnings))
   )
   
   # Test that we get a colocboost object
@@ -296,7 +296,7 @@ test_that("colocboost handles missing sample size correctly", {
   # Check if any of the expected warning patterns are present
   expect_true(
     any(grepl("Providing the sample size", warnings)) || 
-    any(grepl("did not coverage", warnings))
+    any(grepl("did not converge", warnings))
   )
   
   # Still should get a valid result

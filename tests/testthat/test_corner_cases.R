@@ -158,7 +158,7 @@ test_that("colocboost handles different variant sets", {
   })
   # Check if any of the expected warning patterns are present
   expect_true(
-    any(grepl("did not coverage", warnings))
+    any(grepl("did not converge", warnings))
   )
   
   # Test that we get a colocboost object

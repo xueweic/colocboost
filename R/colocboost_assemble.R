@@ -41,7 +41,7 @@ colocboost_assemble <- function(cb_obj,
                                 tol = 1e-9,
                                 output_level = 1) {
   if (!inherits(cb_obj, "colocboost")) {
-    stop("Input must from colocboost object!")
+    stop("Input must be a colocboost object!")
   }
 
   # - data information

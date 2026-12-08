@@ -146,7 +146,7 @@ colocboost <- function(X = NULL, Y = NULL, # individual data
                        dict_YX = NULL, # Y index for 1st column, X index for 2nd column
                        dict_sumstatLD = NULL, # sumstat index for 1st column, LD index for 2nd column
                        outcome_names = NULL, # the names of outcomes
-                       ###### - GWAS-xQTL verison
+                       ###### - GWAS-xQTL version
                        focal_outcome_idx = NULL,
                        focal_outcome_variables = TRUE,
                        overlap_variables = FALSE,
@@ -604,7 +604,7 @@ colocboost_validate_input_data <- function(X = NULL, Y = NULL,
       if (is.null(variables)) {
         variables <- paste0("variant_", 1:nrow(effect_est))
       } else {
-        # add - if duplciates occurs, only keep one
+        # add - if duplicates occur, only keep one
         if (anyDuplicated(variables)) {
           keep_idx <- !duplicated(variables)
           variables <- variables[keep_idx]
@@ -651,8 +651,8 @@ colocboost_validate_input_data <- function(X = NULL, Y = NULL,
       })
       if (!all(variable.tmp)) {
         warning(
-          "sumstat do not contain variables names. Assigning default names as 'variant_1, ..., variant_P'. ",
-          "Recommend to provide variables names to the column named 'variant'."
+          "Some sumstat datasets do not contain variable names. Assigning default names as 'variant_1, ..., variant_P'. ",
+          "We recommend providing variable names in a column named 'variant'."
         )
         sumstat <- lapply(sumstat, function(xx) {
           if (!("variant" %in% colnames(xx))) {

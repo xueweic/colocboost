@@ -270,7 +270,7 @@ colocboost_init_para <- function(cb_data, cb_model, tau = 0.01,
   if (!is.null(outcome_names)) {
     if (length(outcome_names) != L) {
       warning(paste(
-        "There are", L, "outcomes inputed, but only", length(outcome_names), "provided.",
+        "There are", L, "outcomes, but only", length(outcome_names), "outcome names were provided.",
         "Using default outcome_names as Y1,...,YL."
       ))
       outcome_names <- paste0("Y", 1:L)
@@ -672,7 +672,7 @@ process_sumstat <- function(Z, N, Var_y, SeBhat,
     } else {
       if (!is.null(SeBhat[[i]]) & !is.null(Var_y[[i]])) {
         
-        # var_y, shat (and bhat) are provided, so the effects are on the
+        # var_y, se_bhat (and bhat) are provided, so the effects are on the
         # *original scale*.
         adj <- 1 / (Z_extend^2 + current_n - 2)
         tmp$YtY <- (current_n - 1) * Var_y[[i]]

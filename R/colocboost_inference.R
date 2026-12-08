@@ -6,7 +6,7 @@
 #'
 #' @details
 #' The following functions are included in this set:
-#' `get_cormat` a fast function to calulate correlation matrix from individual level data.
+#' `get_cormat` a fast function to calculate correlation matrix from individual level data.
 #' `check_null_post` a function to remove the spurious signals.
 #' `get_purity` a function to calculate within-CoS purity.
 #' `get_modularity` a function to calculate modularity for a given number of clusters.
@@ -21,7 +21,7 @@
 #' @keywords cb_post_inference
 #' @noRd
 colocboost_post_inference <- function() {
-  message("This function post inferences of colocboost output. See details for more information.")
+  message("This function performs post-inference on ColocBoost output. See the documentation for details.")
 }
 
 
@@ -650,7 +650,7 @@ get_cos_evidence <- function(cb_obj, coloc_out, data_info) {
       outcomes, outcome_names
     )
 
-    # - calcualte normalization probability of colocalization (NPC)
+    # - calculate normalization probability of colocalization (NPC)
     npuc <- get_npuc(normalization_evidence[[i]]$npc_outcome)
     npc[i] <- 1 - npuc
   }

@@ -235,7 +235,7 @@ boost_KL_delta <- function(z, ld_feature,
   } else if (func_simplex == "entropy") {
     delta <- rep(1, length(z))
   } else {
-    stop("please specific the data-driven prior probability style for calculating delta in each iteration!")
+    stop("Please specify the data-driven prior probability style for calculating delta in each iteration!")
   }
   delta <- delta / sum(delta)
   return(delta)

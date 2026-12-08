@@ -465,7 +465,7 @@ test_that("get_ambiguous_colocalization identifies ambiguous colocalizations cor
 
 
 # Test get_ucos_summary function
-test_that("get_ucos_summary funtionality", {
+test_that("get_ucos_summary functionality", {
   # The function expects a specialized test dataset that has ambiguous colocalizations
   # There's a reference in the example to a dataset named "Ambiguous_Colocalization"
   data("Ambiguous_Colocalization", package = "colocboost", envir = environment())
@@ -582,7 +582,7 @@ test_that("get_colocboost_summary works correctly", {
   
   # Test error handling
   expect_error(get_colocboost_summary("not_a_colocboost_object"), 
-              "Input must from colocboost output!")
+              "Input must be a colocboost output!")
 })
 
 
@@ -741,12 +741,12 @@ test_that("get_robust_ucos validates input object type", {
   # Should error with non-colocboost object
   expect_error(
     get_robust_ucos("not_a_colocboost_object"),
-    "Input must from colocboost object!"
+    "Input must be a colocboost object!"
   )
   
   expect_error(
     get_robust_ucos(list(some = "data")),
-    "Input must from colocboost object!"
+    "Input must be a colocboost object!"
   )
 })
 

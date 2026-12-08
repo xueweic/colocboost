@@ -86,7 +86,7 @@ get_colocboost_summary <- function(cb_output,
                                    median_abs_corr_between_ucos = 0.8) {
 
     if (!inherits(cb_output, "colocboost")) {
-      stop("Input must from colocboost output!")
+      stop("Input must be a colocboost output!")
     }
     cos_summary <- get_cos_summary(cb_output, outcome_names, interest_outcome, region_name) 
     if (summary_level == 1) {
@@ -176,7 +176,7 @@ get_robust_colocalization <- function(cb_output,
                                       residual_correlation = NULL,
                                       coverage = 0.95) {
   if (!inherits(cb_output, "colocboost")) {
-    stop("Input must from colocboost object!")
+    stop("Input must be a colocboost object!")
   }
 
   if (is.null(cb_output$cos_details)) {
@@ -422,7 +422,7 @@ get_robust_colocalization <- function(cb_output,
       "ucos_outcomes_npc" = ucos_outcomes_npc
     )
     cb_output <- remove_cos(cb_output, remove_idx = single)
-    # merge ucos_from_cos to ucos_details if appliable
+    # merge ucos_from_cos into ucos_details if applicable
     message("There are ", length(single), " uCoS generated after filtering the robust colocalization.")
     if (!("ucos_details" %in% names(cb_output))) {
       cb_output$ucos_details <- ucos_from_cos
@@ -499,7 +499,7 @@ get_robust_ucos <- function(cb_output,
                             npc_outcome_cutoff = 0.2,
                             pvalue_cutoff = NULL) {
   if (!inherits(cb_output, "colocboost")) {
-    stop("Input must from colocboost object!")
+    stop("Input must be a colocboost object!")
   }
     
   if (!("ucos_details" %in% names(cb_output))) {
@@ -651,7 +651,7 @@ get_ambiguous_colocalization <- function(cb_output,
                                          tol = 1e-9) {
 
     if (!inherits(cb_output, "colocboost")) {
-      stop("Input must from colocboost output!")
+      stop("Input must be a colocboost output!")
     }
 
     if (!("ucos_details" %in% names(cb_output))) {
@@ -836,7 +836,7 @@ get_cos_summary <- function(cb_output,
                             interest_outcome = NULL,
                             region_name = NULL) {
   if (!inherits(cb_output, "colocboost")) {
-    stop("Input must from colocboost output!")
+    stop("Input must be a colocboost output!")
   }
 
   coloc_csets <- cb_output$cos_details$cos$cos_index
@@ -991,7 +991,7 @@ get_ucos_summary <- function(cb_output, outcome_names = NULL, region_name = NULL
 
   # - check input
   if (!inherits(cb_output, "colocboost")) {
-    stop("Input must from colocboost object!")
+    stop("Input must be a colocboost object!")
   }
 
   if (!("ucos_details" %in% names(cb_output))) {

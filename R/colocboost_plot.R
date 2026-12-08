@@ -11,14 +11,14 @@
 #' @param outcome_idx Optional indices of outcomes to include in the plot. \code{outcome_idx=NULL} to plot only the outcomes having colocalization.
 #' @param plot_all_outcome Optional to plot all outcome in the same figure.
 #' @param plot_focal_only Logical, if TRUE only plots colocalization with focal outcome, default is FALSE.
-#' @param plot_focal_cos_outcome_only Logical, if TRUE only plots colocalization including at least on colocalized outcome with focal outcome, default is FALSE.
+#' @param plot_focal_cos_outcome_only Logical, if TRUE only plots colocalization including at least one colocalized outcome with the focal outcome, default is FALSE.
 #' @param points_color Background color for non-colocalized variables, default is "grey80".
 #' @param cos_color Optional custom colors for CoS.
 #' @param add_highlight Logical, if TRUE adds vertical lines at specified positions, default is FALSE
 #' @param add_highlight_style Optional style of add_highlight variables, default is "vertical_lines", other choice is "star" - red star.
 #' @param add_highlight_idx Optional indices for add_highlight variables.
 #' @param outcome_names Optional vector of outcomes names for the subtitle of each figure. \code{outcome_names=NULL} for the outcome name shown in \code{data_info}.
-#' @param plot_cols Number of columns in the plot grid, default is 2. If you have many colocalization. please consider increasing this.
+#' @param plot_cols Number of columns in the plot grid, default is 2. Consider increasing this value when plotting many colocalization events.
 #' @param variant_coord Logical, if TRUE uses variant coordinates on x-axis when base-pair positions can be extracted from all variable names, default is TRUE. Otherwise, variants are plotted by index.
 #' @param show_top_variables Logical, if TRUE shows top variables for each CoS, default is FALSE
 #' @param show_cos_to_uncoloc Logical, if TRUE shows colocalization to uncolocalized outcomes to diagnose, default is FALSE
@@ -171,12 +171,12 @@ colocboost_plot <- function(cb_output, y = "log10p",
         if (is.null(coloc_cos)) {
           # - no colocalized effects, draw all outcomes in this region
           if (length(cb_plot_input$outcomes) == 1) {
-            message("There is no fine-mapped causal effect in this region!. Showing margianl for this outcome!")
+            message("There is no fine-mapped causal effect in this region. Showing marginal associations for this outcome!")
           } else {
             if (length(y) == 1){
-              message("There is no colocalization in this region!. Showing VCP = 0!")
+              message("There is no colocalization in this region. Showing VCP = 0!")
             } else {
-              message("There is no colocalization in this region!. Showing margianl for all outcomes!")
+              message("There is no colocalization in this region. Showing marginal associations for all outcomes!")
             }
           }
           outcome_idx <- 1:length(y)
@@ -506,7 +506,7 @@ get_input_plot <- function(cb_output, plot_cos_idx = NULL,
     "select_cos" = select_cs
   )
   
-  # check plot uncolocalizaed confidence sets from ucos_details
+  # check plotted uncolocalized confidence sets from ucos_details
   if (plot_ucos & cb_output$data_info$n_outcomes > 1){
     ucos_details <- cb_output$ucos_details
     if (!is.null(ucos_details)){

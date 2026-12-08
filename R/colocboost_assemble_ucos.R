@@ -14,7 +14,7 @@ colocboost_assemble_ucos <- function(cb_obj_single,
                                      weaker_effect = TRUE,
                                      tol = 1e-9) {
   if (!inherits(cb_obj_single, "colocboost")) {
-    stop("Input must from colocboost function!")
+    stop("Input must be from the colocboost function!")
   }
 
   cb_data <- cb_obj_single$cb_data
@@ -113,7 +113,7 @@ colocboost_assemble_ucos <- function(cb_obj_single,
   } else {
     LogLik_change <- abs(diff(cb_model[[1]]$profile_loglike_each))
 
-    # Hierachical Clustering iteration based on weights
+    # Hierarchical clustering iteration based on weights
     cormat <- get_cormat(t(weights))
     hc <- hclust(as.dist(1 - cormat))
     n_cluster <- get_n_cluster(hc, cormat, min_cluster_corr = min_cluster_corr)$n_cluster

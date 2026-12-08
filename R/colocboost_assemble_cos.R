@@ -22,7 +22,7 @@ colocboost_assemble_cos <- function(cb_obj,
                                     residual_correlation = NULL,
                                     tol = 1e-9) {
   if (!inherits(cb_obj, "colocboost")) {
-    stop("Input must from colocboost function!")
+    stop("Input must be from the colocboost function!")
   }
 
   cb_model <- cb_obj$cb_model
@@ -194,7 +194,7 @@ colocboost_assemble_cos <- function(cb_obj,
         })
         weight_coloc <- do.call(cbind, av)
 
-        # Hierachical Clustering iteration based on sequenced weights
+        # Hierarchical clustering iteration based on sequenced weights
         cormat <- get_cormat(t(weight_coloc))
         hc <- hclust(as.dist(1 - cormat))
         n_cluster <- get_n_cluster(hc, cormat, min_cluster_corr = min_cluster_corr)$n_cluster
