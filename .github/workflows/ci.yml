@@ -1,6 +1,8 @@
 name: Continuous Integration
 
 on:
+  push:
+    branches: [codex/full-cran-audit-d2352e1]
   pull_request:
     paths-ignore:
       - .github/*
@@ -41,7 +43,7 @@ jobs:
           mv ${GITHUB_WORKSPACE}/pixi.toml /tmp/pixi
 
       - name: Setup pixi
-        uses: prefix-dev/setup-pixi@v0.11.3
+        uses: prefix-dev/setup-pixi@v0.10.1
         with:
           manifest-path: /tmp/pixi/pixi.toml
 
