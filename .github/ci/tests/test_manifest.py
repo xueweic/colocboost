@@ -228,13 +228,13 @@ GOLDEN_PREDICATES = {
     "rchk": ("built-source-tarball", PREDICATE_PREFIX + ("no-c-cpp-object",)),
 }
 
-GOLDEN_WAIVERS = {
-    "installed-model-init-data": ("r-cmd-check-installed", "test_model.R", "colocboost_init_data correctly initializes data", "colocboost_init_data not directly accessible", 1, "The legacy installed-package test cannot access this unexported internal; source-mode tests exercise it.", "2027-03-03"),
-    "installed-model-dictionary-mapping": ("r-cmd-check-installed", "test_model.R", "colocboost correctly maps focal outcome to keep_variables with dict_keep_variables", "colocboost_init_data not directly accessible for integration test", 1, "The legacy installed-package integration branch cannot access this unexported internal; source-mode tests exercise it.", "2027-03-03"),
-    "installed-model-assemble": ("r-cmd-check-installed", "test_model.R", "colocboost_assemble processes model results", "colocboost_assemble not directly accessible", 1, "The legacy installed-package test cannot access this unexported internal; source-mode tests exercise it.", "2027-03-03"),
-    "installed-model-workhorse": ("r-cmd-check-installed", "test_model.R", "colocboost_workhorse performs boosting iterations", "colocboost_workhorse not directly accessible", 1, "The legacy installed-package test cannot access this unexported internal; source-mode tests exercise it.", "2027-03-03"),
-    "installed-utils-dictionary-mapping": ("r-cmd-check-installed", "test_utils.R", "colocboost_init_data handles complex dictionary mappings", "colocboost_init_data not directly accessible", 1, "The legacy installed-package test cannot access this unexported internal; source-mode tests exercise it.", "2027-03-03"),
-}
+GOLDEN_WAIVERS = {}
+
+
+def sample_waiver():
+    return dict(id="installed-fixture", context="r-cmd-check-installed",
+                file="test_model.R", test_title="fixture", reason="test skip",
+                expected_count=1, rationale="testing validation", expires="2027-03-03")
 
 
 def predicate_contract(data):
@@ -851,52 +851,12 @@ def test_special_rhub_images_retain_native_setup_and_postprocessing(
         validate_manifest(mutated)
 
 
-def test_policy_contains_only_the_five_exact_installed_skip_waivers():
+def test_installed_suite_must_run_without_any_waivers():
     policy = yaml.safe_load(POLICY_PATH.read_text(encoding="utf-8"))
-    waivers = policy["unit_tests"]["allowed_skips"]
-
-    assert len(waivers) == 5
-    assert all(set(waiver) == {
-        "id",
-        "context",
-        "file",
-        "test_title",
-        "reason",
-        "expected_count",
-        "rationale",
-        "expires",
-    } for waiver in waivers)
-    assert {waiver["context"] for waiver in waivers} == {"r-cmd-check-installed"}
-    assert {waiver["expected_count"] for waiver in waivers} == {1}
-    assert all(re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", waiver["id"]) for waiver in waivers)
-    assert all("regex" not in key.lower() for waiver in waivers for key in waiver)
-    assert {(waiver["file"], waiver["test_title"], waiver["reason"]) for waiver in waivers} == {
-        (
-            "test_model.R",
-            "colocboost_init_data correctly initializes data",
-            "colocboost_init_data not directly accessible",
-        ),
-        (
-            "test_model.R",
-            "colocboost correctly maps focal outcome to keep_variables with dict_keep_variables",
-            "colocboost_init_data not directly accessible for integration test",
-        ),
-        (
-            "test_model.R",
-            "colocboost_assemble processes model results",
-            "colocboost_assemble not directly accessible",
-        ),
-        (
-            "test_model.R",
-            "colocboost_workhorse performs boosting iterations",
-            "colocboost_workhorse not directly accessible",
-        ),
-        (
-            "test_utils.R",
-            "colocboost_init_data handles complex dictionary mappings",
-            "colocboost_init_data not directly accessible",
-        ),
-    }
+    assert policy["unit_tests"]["allowed_skips"] == []
+    policy["unit_tests"]["allowed_skips"].append(sample_waiver())
+    with pytest.raises(ValueError, match="approved policy"):
+        validator_module.validate_policy(policy, today=date(2026, 9, 3))
 
 
 def test_policy_fails_all_notes_and_uses_strict_mkl_library_patterns():
@@ -1015,6 +975,7 @@ def test_current_policy_matches_independent_golden_and_is_valid():
 
 def test_expired_waiver_is_rejected():
     policy = yaml.safe_load(POLICY_PATH.read_text(encoding="utf-8"))
+    policy["unit_tests"]["allowed_skips"] = [sample_waiver()]
     policy["unit_tests"]["allowed_skips"][0]["expires"] = "2026-09-02"
 
     with pytest.raises(ValueError, match="expired"):
@@ -1024,6 +985,7 @@ def test_expired_waiver_is_rejected():
 @pytest.mark.parametrize("expires", ["2027-3-3", "not-a-date", 20270303])
 def test_malformed_waiver_expiry_is_rejected(expires):
     policy = yaml.safe_load(POLICY_PATH.read_text(encoding="utf-8"))
+    policy["unit_tests"]["allowed_skips"] = [sample_waiver()]
     policy["unit_tests"]["allowed_skips"][0]["expires"] = expires
 
     with pytest.raises(ValueError, match="ISO expiry"):

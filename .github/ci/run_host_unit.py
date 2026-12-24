@@ -24,15 +24,20 @@ def run_unit(*, image: str, package: str, output: str, environment_id: str, poli
     output_path.parent.mkdir(parents=True, exist_ok=True)
     command = docker_argv(
         image,
-        mounts=[(package_path, "/package", True), (output_path.parent, "/output", False)],
+        mounts=[
+            (package_path, "/package", True),
+            (Path(__file__).with_name("run-unit-tests.R"), "/ci/run-unit-tests.R", True),
+            (Path(policy).absolute(), "/ci/policy.yml", True),
+            (output_path.parent, "/output", False),
+        ],
         command=[
             "/opt/R/devel-blis/bin/Rscript" if "blis" in image else "/opt/R/devel-noomp/bin/Rscript",
             "--vanilla",
-            "/package/.github/ci/run-unit-tests.R",
+            "/ci/run-unit-tests.R",
             "--package=/package",
             "--load-package=source",
             f"--context={environment_id}",
-            "--policy=/package/.github/ci/check-policy.yml",
+            "--policy=/ci/policy.yml",
             f"--output=/output/{output_path.name}",
         ],
         user=user,

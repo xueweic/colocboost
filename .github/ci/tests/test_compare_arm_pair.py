@@ -68,3 +68,17 @@ def test_duplicate_json_keys_fail_closed(tmp_path):
     write(b, child("arm64"))
     with pytest.raises(ValueError, match="duplicate JSON key"):
         compare_pair(a, b, result_path=tmp_path / "result.json", evidence_path=tmp_path / "comparison.json", source_sha="a" * 40, event_sha="b" * 40, tarball_sha256="c" * 64)
+
+
+@pytest.mark.parametrize("exit_code", [0, 1])
+def test_workflow_cli_records_both_results(tmp_path, exit_code):
+    from compare_arm_pair import main
+    for arch in ("amd64", "arm64"):
+        data = child(arch)
+        if arch == "arm64":
+            data["check_exit_code"] = exit_code
+        write(tmp_path / arch, data)
+    assert main(["--amd64", str(tmp_path / "amd64"), "--arm64", str(tmp_path / "arm64"),
+                 "--result", str(tmp_path / "result.json"), "--evidence", str(tmp_path / "comparison.json"),
+                 "--source-sha", "a"*40, "--event-sha", "b"*40, "--tarball-sha256", "c"*64]) == exit_code
+    assert json.loads((tmp_path / "result.json").read_text())["status"] == ("fail" if exit_code else "pass")

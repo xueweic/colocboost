@@ -230,11 +230,16 @@ def test_windows_identity_requires_actual_rtools_compiler_path(tmp_path, monkeyp
         module, "_WINDOWS_R", os.fspath(r_binary).replace("\\", "/")
     )
 
+    scripts = []
+
     def use_compiler(path):
-        monkeypatch.setattr(
-            subprocess,
-            "run",
-            lambda *args, **kwargs: completed(
+        def probe(command, **kwargs):
+            assert command[:-1] == [os.fspath(r_binary), "--vanilla", "--slave", "-f"]
+            assert kwargs["shell"] is False
+            script = Path(command[-1])
+            assert script.read_text(encoding="utf-8").strip() == module._R_IDENTITY_EXPRESSION
+            scripts.append(script)
+            return completed(
                 identity_output(
                     version="4.6.2",
                     version_string="R version 4.6.2 (2026-06-12)",
@@ -251,8 +256,9 @@ def test_windows_identity_requires_actual_rtools_compiler_path(tmp_path, monkeyp
                     cxx="g++",
                     fc="gfortran",
                 )
-            ),
-        )
+            )
+
+        monkeypatch.setattr(subprocess, "run", probe)
 
     use_compiler("C:/rtools46/x86_64-w64-mingw32.static.posix/bin/gcc.exe")
     proof = verify_platform_r(
@@ -261,6 +267,7 @@ def test_windows_identity_requires_actual_rtools_compiler_path(tmp_path, monkeyp
         runner_label="windows-2022",
     )
     assert "rtools46" in proof["identity"]["cc_path"]
+    assert len(scripts) == 1 and not scripts[0].exists()
 
     use_compiler("C:/unrelated/bin/gcc.exe")
     with pytest.raises(ValueError, match="Rtools"):

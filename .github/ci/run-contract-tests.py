@@ -18,6 +18,7 @@ def main() -> int:
             "-m",
             "pytest",
             "-q",
+            "-o", "python_files=test_*.py test-*.py",
             "-p",
             "no:cacheprovider",
             ".github/ci/tests",

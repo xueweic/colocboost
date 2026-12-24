@@ -36,7 +36,7 @@ ARM_ARM64 = "ghcr.io/r-devel/rcheckserver/ubuntu@sha256:bcfe37df999b716bd41ffc13
 
 
 def _digest_image(image: str) -> str:
-    if isinstance(image, str) and re.fullmatch(r"local/colocboost-(?:blis|noomp)-proxy", image):
+    if isinstance(image, str) and re.fullmatch(r"local/colocboost-(?:blis|noomp|rlibro)-proxy", image):
         return image
     if not isinstance(image, str) or not re.fullmatch(
         r"[A-Za-z0-9./_-]+@sha256:[0-9a-f]{64}", image
@@ -80,7 +80,9 @@ def validate_proxy_dockerfile(path: str | os.PathLike[str], kind: str) -> Path:
         f"FROM docker.io/library/fedora@{BASE_DIGEST}",
         f"svn export -r {R_SVN_REVISION} {R_SVN_URL}",
     ]
-    if kind == "blis":
+    if kind == "rlibro":
+        required = ["FROM ghcr.io/r-hub/containers/ubuntu-clang@sha256:b66e5f86ce6f8fa3e6afd497fabfdb3aeac79c74ee3525e8a8814de79aa2bc82", "cmake", "libuv1-dev", "libnode-dev"]
+    elif kind == "blis":
         required += [
             BLIS_COMMIT,
             "./configure --enable-threading=no",
@@ -195,11 +197,12 @@ def run_prepare(
     input_dir = work / "prep-input"; input_dir.mkdir(exist_ok=True)
     source = Path(tarball).absolute(); copied = input_dir / verified["filename"]
     copied.write_bytes(source.read_bytes())
-    package_vector = ",".join(repr(x) for x in DEPENDENCY_PACKAGES)
+    packages = DEPENDENCY_PACKAGES + (("V8",) if environment_id == "rlibro" else ())
+    package_vector = ",".join(repr(x) for x in packages)
     r_code = (
         "options(repos=c(CRAN='https://cloud.r-project.org')); "
         f"wanted <- c({package_vector}); "
-        "install.packages(wanted, lib='/library', "
+        "install.packages(wanted, lib='/library', Ncpus=2L, "
         "dependencies=c('Depends','Imports','LinkingTo')); "
         "missing <- setdiff(wanted, rownames(installed.packages(lib.loc='/library'))); "
         "if (length(missing)) stop('dependency installation incomplete: ', paste(missing, collapse=',')); "
@@ -229,10 +232,20 @@ def run_prepare(
     proof = {"schema_version": 1, "kind": "dependency-prep", "image": image,
              "environment_id": environment_id, "r_binary": r_binary,
              "source_sha": source_sha, "event_sha": event_sha, "tarball_sha256": verified["sha256"],
-             "library": "/library", "packages": list(DEPENDENCY_PACKAGES), "network": "default",
+             "library": "/library", "packages": list(packages), "network": "default",
              "exit_code": exit_code}
     _atomic_json(Path(evidence), proof)
     return exit_code
+
+
+def _readonly_library_mount(mountinfo: str) -> bool:
+    # The sixth mountinfo field contains the per-mount flags. The backing
+    # filesystem may independently be rw, even for a read-only bind mount.
+    for line in mountinfo.splitlines():
+        fields = line.split()
+        if len(fields) >= 6 and fields[4] == "/library":
+            return "ro" in fields[5].split(",")
+    return False
 
 
 def run_check(
@@ -286,6 +299,7 @@ def run_check(
         "R_PROFILE_USER": "/dev/null",
         "R_ENVIRON_USER": "/dev/null",
         "_R_CHECK_FORCE_SUGGESTS_": "true",
+        **({"HOME": "/work"} if readonly_library is not None else {}),
         **(environment or {}),
         **({"R_LIBS_USER": "/library"} if (readonly_library is not None or library is not None) else {}),
     }
@@ -296,6 +310,9 @@ def run_check(
         mounts=mounts,
         command=check_command,
         user=user,
+        # Only --as-cran incoming checks need to read the CRAN indexes.
+        # Identity probes and wrapper-only checks stay offline.
+        network="default" if direct and environment_id in {"musl", "rlibro"} else "none",
         environment=check_environment,
         platform=platform,
     )
@@ -306,7 +323,7 @@ def run_check(
         probe = docker_argv(
             image,
             mounts=mounts,
-            command=["/bin/sh", "-c", "grep -F /library /proc/self/mountinfo | grep -E '(^|,)ro(,|$)' && touch /library/.colocboost-write-probe"],
+            command=["/bin/sh", "-c", "grep -F ' /library ' /proc/self/mountinfo && touch /library/.colocboost-write-probe"],
             user=user,
             environment={"R_LIBS_USER": "/library"},
             platform=platform,
@@ -315,7 +332,7 @@ def run_check(
         if probe_run.returncode == 0:
             raise ValueError("read-only bind mount accepted a write")
         mountinfo = probe_run.stdout or probe_run.stderr
-        if "/library" not in mountinfo or not re.search(r"(?:^|,)ro(?:,|$)", mountinfo):
+        if not _readonly_library_mount(mountinfo):
             raise ValueError("mountinfo did not prove /library is read-only")
         readonly_proof = {"write_probe_exit": probe_run.returncode, "mount": "/library:ro", "mountinfo": mountinfo, "nonroot_user": user}
         if direct:

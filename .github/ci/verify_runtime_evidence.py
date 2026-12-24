@@ -102,6 +102,26 @@ def _require_active_compiler(document, family, *, major=None):
         raise ValueError("active compiler major version is invalid")
 
 
+def _atlas_with_fedora_flexiblas(document):
+    # The pinned Fedora FlexiBLAS plugin also maps its OpenMP dependency.
+    # Require the exact same ATLAS library in the maps and all active R probes.
+    libraries = document["loaded_libraries"]
+    atlas = document["la_library"]
+    openblas = [path for path in libraries if "libopenblas" in path.lower()]
+    return (
+        document["blas_libs"] == "-lflexiblas"
+        and not document["environment"]["LD_PRELOAD"]
+        and "/usr/lib64/flexiblas/libflexiblas_openblas-openmp.so" in libraries
+        and any(re.fullmatch(r"/usr/lib64/libflexiblas\.so(?:\.\d+)+", path) for path in libraries)
+        and len(openblas) == 1
+        and re.fullmatch(r"/usr/lib64/libopenblaso-r\d+(?:\.\d+)+\.so", openblas[0])
+        and re.fullmatch(r"/usr/lib64/atlas/libsatlas\.so(?:\.\d+)+", atlas)
+        and atlas in libraries
+        and document["ext_soft_version"].get("BLAS") == atlas
+        and f"BLAS/LAPACK: {atlas};" in document["session_info"]
+    )
+
+
 def validate_runtime_evidence(
     document,
     *,
@@ -243,7 +263,9 @@ def validate_runtime_evidence(
 
     lowered = "\n".join(libraries).lower()
     if profile == "atlas":
-        if re.search(r"lib(?:mkl|openblas|blis)", lowered):
+        if re.search(r"lib(?:mkl|blis)", lowered) or (
+            "libopenblas" in lowered and not _atlas_with_fedora_flexiblas(document)
+        ):
             raise ValueError("ATLAS runtime loaded a forbidden BLAS")
         if re.search(r"lib(?:s?atlas)(?:\.so(?:\.\d+)*)?(?:$|\s|/)", lowered) is None:
             raise ValueError("ATLAS runtime did not load libsatlas")

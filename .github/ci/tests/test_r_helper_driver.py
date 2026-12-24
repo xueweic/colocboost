@@ -81,3 +81,35 @@ def test_launcher_rejects_non_allowlisted_helper(tmp_path, helper):
     )
 
     assert completed.returncode == 2
+
+
+@pytest.mark.parametrize(("helper", "lane", "use_unit"), [
+    ("parse-check", "r-devel-linux-x86-64-fedora-gcc", True),
+    ("parse-check", "openblas", True),
+    ("parse-check", "mkl", False),
+    ("probe-runtime", "openblas", False),
+])
+def test_only_gcc16_log_parser_uses_source_built_tools(tmp_path, helper, lane, use_unit):
+    r_binary = make_executable(tmp_path / "bin" / "R")
+    make_executable(
+        r_binary.with_name("Rscript"),
+        "import os\nprint(os.environ['R_LIBS_USER'])\nraise SystemExit(17)\n",
+    )
+    unit = tmp_path / "unit library"
+    check = tmp_path / "check library"
+    for package in ("jsonlite", "yaml"):
+        (unit / package).mkdir(parents=True)
+    check.mkdir()
+    env = dict(os.environ, R_LIBS_USER=str(check), UNIT_LIBRARY=str(unit))
+    command = [
+        sys.executable, "-B", str(SCRIPT), "--r-executable", str(r_binary),
+        "--helper", helper, "--", f"--environment-id={lane}",
+    ]
+    result = subprocess.run(command, env=env, capture_output=True, text=True)
+    assert result.returncode == 17, result.stderr
+    assert result.stdout.strip() == str(unit if use_unit else check)
+    if use_unit:
+        (unit / "yaml").rmdir()
+        failed = subprocess.run(command, env=env, capture_output=True, text=True)
+        assert failed.returncode == 2
+        assert "UNIT_LIBRARY" in failed.stderr

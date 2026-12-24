@@ -260,7 +260,7 @@ def test_rejects_mismatched_or_nonexecuted_runtime_proof(tmp_path, field, value)
     assert completed.returncode != 0
 
 
-@pytest.mark.parametrize("library", ["libmkl_core.so", "libblis.so"])
+@pytest.mark.parametrize("library", ["libmkl_core.so", "libblis.so", "libopenblas.so"])
 def test_atlas_rejects_forbidden_loaded_blas(tmp_path, library):
     document = valid_document("atlas")
     document["loaded_libraries"].append(f"/usr/lib/{library}")
@@ -277,6 +277,51 @@ def test_atlas_accepts_mapped_flexiblas_openblas_fallback_when_active_blas_is_at
     ]
     completed = invoke(tmp_path, document)
     assert completed.returncode == 0, completed.stderr
+
+
+def fedora_atlas():
+    # The Fedora 42 R-hub image maps the OpenMP backend and its dependency.
+    document = valid_document("atlas")
+    atlas = "/usr/lib64/atlas/libsatlas.so.3.10"
+    document["loaded_libraries"] = [
+        atlas, "/usr/lib64/libflexiblas.so.3.4",
+        "/usr/lib64/flexiblas/libflexiblas_openblas-openmp.so",
+        "/usr/lib64/libopenblaso-r0.3.29.so",
+    ]
+    document["blas_libs"] = "-lflexiblas"
+    document["la_library"] = document["ext_soft_version"]["BLAS"] = atlas
+    document["session_info"] = f"Matrix products: default | BLAS/LAPACK: {atlas};  LAPACK version 3.12.0"
+    return document
+
+
+def test_fedora_flexiblas_with_atlas_active_in_same_r_process(tmp_path):
+    completed = invoke(tmp_path, fedora_atlas())
+    assert completed.returncode == 0, completed.stderr
+
+
+@pytest.mark.parametrize("change", [
+    "dispatcher", "module", "linker", "blas", "lapack", "session", "preload", "extra",
+])
+def test_fedora_flexiblas_rejects_unproven_or_mixed_backends(tmp_path, change):
+    document = fedora_atlas()
+    libraries = document["loaded_libraries"]
+    if change == "dispatcher":
+        libraries.pop(1)
+    elif change == "module":
+        libraries.pop(2)
+    elif change == "linker":
+        document["blas_libs"] = "-lsatlas"
+    elif change == "blas":
+        document["ext_soft_version"]["BLAS"] = libraries[-1]
+    elif change == "lapack":
+        document["la_library"] = "/tmp/atlas/libsatlas.so"
+    elif change == "session":
+        document["session_info"] = f"BLAS/LAPACK: {libraries[-1]}"
+    elif change == "preload":
+        document["environment"]["LD_PRELOAD"] = libraries[-1]
+    elif change == "extra":
+        libraries.append("/tmp/libopenblas.so")
+    assert invoke(tmp_path, document).returncode != 0
 
 
 def test_gcc16_accepts_multiarch_executable_name(tmp_path):

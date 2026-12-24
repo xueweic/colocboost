@@ -135,10 +135,10 @@ def compare_pair(
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--amd64", required=True)
-    parser.add_argument("--arm64", required=True)
-    parser.add_argument("--result", required=True)
-    parser.add_argument("--evidence", required=True)
+    parser.add_argument("--amd64", dest="amd64_path", required=True)
+    parser.add_argument("--arm64", dest="arm64_path", required=True)
+    parser.add_argument("--result", dest="result_path", required=True)
+    parser.add_argument("--evidence", dest="evidence_path", required=True)
     parser.add_argument("--source-sha", required=True)
     parser.add_argument("--event-sha", required=True)
     parser.add_argument("--tarball-sha256", required=True)

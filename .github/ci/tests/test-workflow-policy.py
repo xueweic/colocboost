@@ -842,6 +842,7 @@ def test_every_preflight_job_has_conservative_timeout():
     assert jobs["prepare"]["timeout-minutes"] == 20
     assert jobs["summary-gate"]["timeout-minutes"] == 20
     assert jobs["linux-arm64-compare"]["timeout-minutes"] == 20
-    assert jobs["active-rhub"]["timeout-minutes"] == 90
-    for name in set(jobs) - {"prepare", "summary-gate", "linux-arm64-compare", "active-rhub"}:
+    assert jobs["active-rhub"]["timeout-minutes"] == "${{ matrix.environment_id == 'valgrind' && 240 || 90 }}"
+    assert jobs["remaining-docker"]["timeout-minutes"] == "${{ matrix.dockerfile != '' && 120 || 60 }}"
+    for name in set(jobs) - {"prepare", "summary-gate", "linux-arm64-compare", "active-rhub", "remaining-docker"}:
         assert jobs[name]["timeout-minutes"] == 60

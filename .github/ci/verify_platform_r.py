@@ -10,6 +10,7 @@ import re
 import stat
 import subprocess
 import sys
+import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -221,10 +222,22 @@ def verify_platform_r(
     if expected_os == "windows" and lexical_portable.casefold() != _WINDOWS_R.casefold():
         raise ValueError(f"Windows R must be {_WINDOWS_R}")
 
-    completed = subprocess.run(
-        [os.fspath(lexical), "--vanilla", "--slave", "-e", _R_IDENTITY_EXPRESSION],
-        check=False, capture_output=True, text=True, shell=False,
-    )
+    command = [os.fspath(lexical), "--vanilla", "--slave"]
+    if expected_os == "windows":
+        # R.exe forwards its arguments on Windows. Keep multiline R code and
+        # redirection characters out of the command line seen by that launcher.
+        with tempfile.TemporaryDirectory(prefix="platform-r-") as directory:
+            script = Path(directory) / "identity.R"
+            script.write_text(_R_IDENTITY_EXPRESSION + "\n", encoding="utf-8")
+            completed = subprocess.run(
+                [*command, "-f", os.fspath(script)],
+                check=False, capture_output=True, text=True, shell=False,
+            )
+    else:
+        completed = subprocess.run(
+            [*command, "-e", _R_IDENTITY_EXPRESSION],
+            check=False, capture_output=True, text=True, shell=False,
+        )
     if completed.returncode != 0:
         detail = " ".join(completed.stderr.split())[:500]
         suffix = f": {detail}" if detail else ""

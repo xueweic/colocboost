@@ -44,6 +44,24 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _helper_environment(helper_id: str, argv: list[str]) -> dict[str, str]:
+    env = os.environ.copy()
+    # On Fedora GCC 16, parsing with the wrapper's Fedora binary packages
+    # raised R_UnboundValue. Reuse this R's working unit tools for parsing only.
+    if helper_id == "parse-check" and (
+        "--environment-id=r-devel-linux-x86-64-fedora-gcc" in argv
+        or "--environment-id=openblas" in argv
+    ):
+        library = Path(env.get("UNIT_LIBRARY", ""))
+        if not library.is_absolute() or library.is_symlink() or any(
+            not (library / name).is_dir() or (library / name).is_symlink()
+            for name in ("yaml", "jsonlite")
+        ):
+            raise ValueError("expected yaml and jsonlite in the isolated UNIT_LIBRARY")
+        env["R_LIBS_USER"] = os.fspath(library)
+    return env
+
+
 def main(argv: list[str] | None = None) -> int:
     arguments = _parser().parse_args(argv)
     helper_argv = arguments.helper_argv
@@ -56,6 +74,7 @@ def main(argv: list[str] | None = None) -> int:
             [os.fspath(rscript), "--vanilla", os.fspath(helper), *helper_argv],
             check=False,
             shell=False,
+            env=_helper_environment(arguments.helper, helper_argv),
         )
     except (OSError, ValueError) as error:
         print(f"R helper configuration error: {error}", file=sys.stderr)

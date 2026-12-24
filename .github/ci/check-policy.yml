@@ -1,47 +1,7 @@
 version: 1
 
 unit_tests:
-  allowed_skips:
-    - id: installed-model-init-data
-      context: r-cmd-check-installed
-      file: test_model.R
-      test_title: colocboost_init_data correctly initializes data
-      reason: colocboost_init_data not directly accessible
-      expected_count: 1
-      rationale: The legacy installed-package test cannot access this unexported internal; source-mode tests exercise it.
-      expires: '2027-03-03'
-    - id: installed-model-dictionary-mapping
-      context: r-cmd-check-installed
-      file: test_model.R
-      test_title: colocboost correctly maps focal outcome to keep_variables with dict_keep_variables
-      reason: colocboost_init_data not directly accessible for integration test
-      expected_count: 1
-      rationale: The legacy installed-package integration branch cannot access this unexported internal; source-mode tests exercise it.
-      expires: '2027-03-03'
-    - id: installed-model-assemble
-      context: r-cmd-check-installed
-      file: test_model.R
-      test_title: colocboost_assemble processes model results
-      reason: colocboost_assemble not directly accessible
-      expected_count: 1
-      rationale: The legacy installed-package test cannot access this unexported internal; source-mode tests exercise it.
-      expires: '2027-03-03'
-    - id: installed-model-workhorse
-      context: r-cmd-check-installed
-      file: test_model.R
-      test_title: colocboost_workhorse performs boosting iterations
-      reason: colocboost_workhorse not directly accessible
-      expected_count: 1
-      rationale: The legacy installed-package test cannot access this unexported internal; source-mode tests exercise it.
-      expires: '2027-03-03'
-    - id: installed-utils-dictionary-mapping
-      context: r-cmd-check-installed
-      file: test_utils.R
-      test_title: colocboost_init_data handles complex dictionary mappings
-      reason: colocboost_init_data not directly accessible
-      expected_count: 1
-      rationale: The legacy installed-package test cannot access this unexported internal; source-mode tests exercise it.
-      expires: '2027-03-03'
+  allowed_skips: []
 
 r_cmd_check:
   allowed_notes: []

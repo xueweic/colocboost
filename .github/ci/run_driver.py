@@ -69,9 +69,16 @@ def _require_executable(
     return path
 
 
-def _trusted_system_shell() -> Path:
+def _trusted_system_shell(shebang: bytes) -> Path:
     """Validate the fixed system shell, following its platform symlink."""
-    shell = SYSTEM_SHELL_PATH
+    # The checksum-pinned Ubuntu GCC 16 wrapper declares "#! /bin/bash".
+    # Never use PATH or interpret arbitrary shebang arguments.
+    if shebang in (b"#!/bin/sh", b"#! /bin/sh"):
+        shell = SYSTEM_SHELL_PATH
+    elif shebang in (b"#!/bin/bash", b"#! /bin/bash"):
+        shell = Path("/bin/bash")
+    else:
+        raise ValueError("non-executable native wrapper must use /bin/sh or /bin/bash")
     if shell.is_symlink():
         shell = shell.resolve(strict=True)
     return _require_executable(shell, label="native wrapper shell")
@@ -266,9 +273,8 @@ def _build_command(
         if r_entrypoint is not None:
             raise ValueError("r_entrypoint is forbidden for native-wrapper")
         if not os.access(executable, os.X_OK):
-            if executable.open("rb").readline().rstrip(b"\r\n") != b"#!/bin/sh":
-                raise ValueError("non-executable native wrapper must use #!/bin/sh")
-            shell = _trusted_system_shell()
+            with executable.open("rb") as stream:
+                shell = _trusted_system_shell(stream.readline().rstrip(b"\r\n"))
             return [str(shell), str(executable), *arguments], shell
         return [str(executable), *arguments], executable
 

@@ -336,6 +336,16 @@ jobs:
           PATH="$system_r_bin:$PATH"
           export PATH
           export R_LIBS_USER="$CHECK_LIBRARY"
+          if [ "$ENVIRONMENT_ID" = r-release-linux-x86-64 ]; then
+            # Keep HTML math rendering enabled, with tools outside the clean check library.
+            export R_LIBS="$RUNNER_TEMP/html-check-tools"
+            mkdir -p "$R_LIBS" || exit 1
+            DOWNLOAD_STATIC_LIBV8=1 "$SYSTEM_R" --vanilla --slave -e '
+              if (!requireNamespace("V8", quietly=TRUE))
+                install.packages("V8", lib=Sys.getenv("R_LIBS"), repos="https://cloud.r-project.org")
+              stopifnot(V8::v8()$eval("1+1") == "2")
+            ' || exit 1
+          fi
           set +e
           pixi run --locked ci-native-check \
             "$ENVIRONMENT_ID" "$NATIVE_WRAPPER" "$SYSTEM_R" "$TARBALL" \
@@ -1604,7 +1614,7 @@ jobs:
 
   active-rhub:
     if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]'))) && github.repository == 'xueweic/colocboost' }}
-    timeout-minutes: 90
+    timeout-minutes: ${{ matrix.environment_id == 'valgrind' && 240 || 90 }}
     needs: prepare
     runs-on: ubuntu-24.04
     strategy:
@@ -2175,7 +2185,7 @@ jobs:
 
   remaining-docker:
     if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]'))) && github.repository == 'xueweic/colocboost' }}
-    timeout-minutes: 60
+    timeout-minutes: ${{ matrix.dockerfile != '' && 120 || 60 }}
     needs: prepare
     runs-on: ubuntu-24.04
     strategy:
@@ -2185,7 +2195,7 @@ jobs:
           - environment_id: blis
             image: local/colocboost-blis-proxy
             dockerfile: .github/ci/images/blis/Dockerfile
-            dockerfile_sha256: 037eb1d4a5705762be759ccd87c7ba9b81f035d268f0d6e29b20993b2d7852ac
+            dockerfile_sha256: d4ed9245dfce6c821f8b60319e83a24e3680242312493e5ad3f81ab1c775b0b6
             wrapper: /usr/local/bin/r-check
             r_binary: /opt/R/devel-blis/bin/R
             direct: false
@@ -2195,7 +2205,7 @@ jobs:
           - environment_id: noomp
             image: local/colocboost-noomp-proxy
             dockerfile: .github/ci/images/noomp/Dockerfile
-            dockerfile_sha256: d1d3dc7f60ccbe1f73cf49c40cf74a06422106a97395c15c35e29bbda20ac87f
+            dockerfile_sha256: ff2d07011155400d9efb4effd321b7d3f1977d96e5a69b4573a295350dc8f8bd
             wrapper: /usr/local/bin/r-check
             r_binary: /opt/R/devel-noomp/bin/R
             direct: false
@@ -2203,8 +2213,9 @@ jobs:
             user: 0:0
             unit_enabled: false
           - environment_id: rlibro
-            image: ghcr.io/r-hub/containers/ubuntu-clang@sha256:b66e5f86ce6f8fa3e6afd497fabfdb3aeac79c74ee3525e8a8814de79aa2bc82
-            dockerfile: ""
+            image: local/colocboost-rlibro-proxy
+            dockerfile: .github/ci/images/rlibro/Dockerfile
+            dockerfile_sha256: 208e41e587919bc17bd69abe57d06cfc5ba75c02d9b04b1d119cc7fbc9babfc3
             wrapper: ""
             r_binary: /opt/R/devel/bin/R
             direct: true
@@ -2335,7 +2346,7 @@ jobs:
             docker run --rm --network none --user 0:0 \
               --mount "type=bind,src=$(dirname "$DIAGNOSTIC"),dst=/evidence" \
               "$IMAGE" "$R_BINARY" --vanilla -s -e \
-              'mc <- file.path(R.home(), "etc", "Makeconf"); lines <- readLines(mc); flags <- grep("^SHLIB_OPENMP_(CFLAGS|CXXFLAGS|FFLAGS)\\s*=", lines, value=TRUE); stopifnot(length(flags) == 3L, all(grepl("=\\s*$", flags))); stopifnot(!any(grepl("libgomp|libomp", readLines("/proc/self/maps"), ignore.case=TRUE))); suppressPackageStartupMessages(library(Rfast)); stopifnot(is.matrix(Rfast::Crossprod(matrix(1:4,2)))); so <- list.files(.libPaths(), pattern="\\.so$", recursive=TRUE, full.names=TRUE); ldd <- unlist(lapply(so, function(x) system2("ldd", x, stdout=TRUE, stderr=TRUE))); stopifnot(!any(grepl("libgomp|libomp", ldd, ignore.case=TRUE))); writeLines("{\"kind\":\"backend-runtime\",\"backend\":\"noomp\",\"r_home\":\"/opt/R/devel-noomp/lib/R\",\"makeconf\":\"etc/Makeconf\",\"shlib_openmp_flags\":{\"C\":\"\",\"CXX\":\"\",\"FFLAGS\":\"\"},\"rfast_crossprod\":true,\"hard_dependency_elf\":[\"ldd-scan\"],\"forbidden_elf_libraries\":[],\"forbidden_maps\":[],\"same_process_maps\":true}", "/evidence/runtime-proof.json")'
+              'mc <- file.path(R.home(), "etc", "Makeconf"); lines <- readLines(mc); flags <- grep("^SHLIB_OPENMP_(CFLAGS|CXXFLAGS|FFLAGS)\\s*=", lines, value=TRUE); stopifnot(length(flags) == 3L, all(grepl("=\\s*$", flags))); stopifnot(!any(grepl("libgomp|libomp", readLines("/proc/self/maps"), ignore.case=TRUE))); suppressPackageStartupMessages(library(Rfast)); x <- matrix(as.double(1:4),2); stopifnot(identical(Rfast::Crossprod(x,x), crossprod(x))); so <- list.files(.libPaths(), pattern="\\.so$", recursive=TRUE, full.names=TRUE); ldd <- unlist(lapply(so, function(x) system2("ldd", x, stdout=TRUE, stderr=TRUE))); stopifnot(!any(grepl("libgomp|libomp", ldd, ignore.case=TRUE))); writeLines("{\"kind\":\"backend-runtime\",\"backend\":\"noomp\",\"r_home\":\"/opt/R/devel-noomp/lib/R\",\"makeconf\":\"etc/Makeconf\",\"shlib_openmp_flags\":{\"C\":\"\",\"CXX\":\"\",\"FFLAGS\":\"\"},\"rfast_crossprod\":true,\"hard_dependency_elf\":[\"ldd-scan\"],\"forbidden_elf_libraries\":[],\"forbidden_maps\":[],\"same_process_maps\":true}", "/evidence/runtime-proof.json")'
           elif [ "$ENVIRONMENT_ID" = musl ]; then
             docker run --rm --network none --user 0:0 \
               --mount "type=bind,src=$(dirname "$DIAGNOSTIC"),dst=/evidence" \
@@ -2620,7 +2631,8 @@ jobs:
             'cat(sprintf("{\"uname_m\":\"%s\",\"r_platform\":\"%s\",\"r_home\":\"%s\",\"image\":\"%s\",\"index\":\"%s\"}", Sys.info()[["machine"]], R.version$platform, R.home(), Sys.getenv("CB_IMAGE"), Sys.getenv("CB_INDEX")))' \
             > "$ARM_DIR/native.json"
           set +e
-          docker run --rm --network none --user 0:0 --platform "$PLATFORM" \
+          # --as-cran fetches the incoming package indexes on both native architectures.
+          docker run --rm --network default --user 0:0 --platform "$PLATFORM" \
             --env R_LIBS_USER=/library --env R_PROFILE_USER=/dev/null --env R_ENVIRON_USER=/dev/null \
             --env _R_CHECK_FORCE_SUGGESTS_=true \
             --workdir /evidence \
@@ -2645,7 +2657,11 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: cran-preflight-linux-arm64-raw-${{ matrix.architecture }}
-          path: ${{ runner.temp }}/linux-arm64/${{ matrix.architecture }}
+          path: |
+            ${{ runner.temp }}/linux-arm64/${{ matrix.architecture }}
+            !${{ runner.temp }}/linux-arm64/${{ matrix.architecture }}/library/**
+            !${{ runner.temp }}/linux-arm64/${{ matrix.architecture }}/prep-input/**
+            !${{ runner.temp }}/linux-arm64/${{ matrix.architecture }}/source.tar.gz
           if-no-files-found: error
           include-hidden-files: true
       - name: Enforce ARM child upload

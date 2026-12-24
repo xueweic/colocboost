@@ -113,3 +113,52 @@ def test_dependency_prep_subprocess_timeout_maps_to_124(tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "run", fake_run)
     assert run_prepare(image="local/colocboost-blis-proxy", r_binary="R", tarball=tarball, metadata=tmp_path / "meta", source_sha="a", event_sha="b", library=library, work_dir=tmp_path / "work", evidence=evidence, environment_id="x") == 124
     assert json.loads(evidence.read_text())["exit_code"] == 124
+
+
+def test_blis_unit_mounts_ci_separately_from_package(tmp_path, monkeypatch):
+    import run_host_unit
+    import json
+    from subprocess import CompletedProcess
+    package = tmp_path / "source"
+    package.mkdir()
+    runtime = tmp_path / "runtime.json"
+    runtime.write_text(json.dumps(dict(backend="blis", matrix_operation=True,
+                                       same_process_maps=True, loaded_blis=True)))
+    output = tmp_path / "unit.json"
+    def check_command(command, **kwargs):
+        assert any("dst=/ci/run-unit-tests.R,readonly" in a for a in command)
+        assert any("dst=/ci/policy.yml,readonly" in a for a in command)
+        assert "--policy=/ci/policy.yml" in command
+        assert "/ci/run-unit-tests.R" in command
+        output.write_text("{}")
+        return CompletedProcess(command, 0)
+    monkeypatch.setattr(run_host_unit.subprocess, "run", check_command)
+    assert run_host_unit.run_unit(image="local/colocboost-blis-proxy", package=package,
+                                  output=output, environment_id="blis", policy=CI_DIR / "check-policy.yml",
+                                  runtime_proof=runtime) == 0
+
+
+def test_rlibro_requires_readonly_mount_flags_not_superblock_flags():
+    from run_host_docker import _readonly_library_mount
+    assert _readonly_library_mount("815 803 8:1 /dir /library ro,relatime - ext4 /dev/vda rw")
+    assert not _readonly_library_mount("815 803 8:1 /dir /library rw,relatime - ext4 /dev/vda ro")
+    assert not _readonly_library_mount("815 803 8:1 /dir /library2 ro - ext4 /dev/vda ro")
+
+
+def test_remaining_docker_inputs_match_pinned_builds():
+    import hashlib
+    import yaml
+    workflow = yaml.safe_load((CI_DIR.parent / "workflows" / "cran-preflight.yml").read_text())
+    manifest = yaml.safe_load((CI_DIR / "check-matrix.yml").read_text())
+    rows = {row["id"]: row for row in manifest["coverage"]}
+    for job in workflow["jobs"]["remaining-docker"]["strategy"]["matrix"]["include"]:
+        if not job["dockerfile"]:
+            continue
+        name = job["environment_id"]
+        dockerfile = validate_proxy_dockerfile(CI_DIR.parents[1] / job["dockerfile"], name)
+        assert hashlib.sha256(dockerfile.read_bytes()).hexdigest() == job["dockerfile_sha256"]
+        if name == "rlibro":
+            assert dockerfile.read_text().splitlines()[0] == "FROM " + rows[name]["image"]
+            assert job["direct"] and job["prepare"]
+        else:
+            assert job["dockerfile_sha256"] == rows[name]["dockerfile_sha256"]

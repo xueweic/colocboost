@@ -78,7 +78,7 @@ def applicability_result(environment_id: str, *, status="not-applicable"):
 
 def unit_result(environment_id: str, *, status="pass", skip=None, **counts):
     if skip is None:
-        skip = 5 if environment_id == "nosuggests" else 0
+        skip = 0
     return {
         "schema_version": 1,
         "result_kind": "unit",
@@ -607,7 +607,7 @@ def test_non_mkl_lane_rejects_undeclared_sidecars(tmp_path):
     assert result["result_kind"] == "infrastructure"
 
 
-def test_unit_adapter_accepts_exact_installed_nosuggests_waivers(tmp_path, policy):
+def test_unit_adapter_requires_zero_installed_nosuggests_skips(tmp_path, policy):
     report = valid_nosuggests_report(policy)
     completed, result = run_adapter(tmp_path, report, "nosuggests")
 
@@ -616,7 +616,7 @@ def test_unit_adapter_accepts_exact_installed_nosuggests_waivers(tmp_path, polic
     assert report["context"] == "r-cmd-check-installed"
     assert result["status"] == "pass"
     assert result["tests"]["pass"] == 1
-    assert result["tests"]["skip"] == 5
+    assert result["tests"]["skip"] == 0
 
 
 @pytest.mark.parametrize(
@@ -689,6 +689,12 @@ def test_unit_adapter_never_passes_malformed_or_non_green_source(
 def test_unit_adapter_requires_exact_installed_allowances(
     tmp_path, policy, mutation
 ):
+    policy = copy.deepcopy(policy)
+    policy["unit_tests"]["allowed_skips"] = [
+        dict(id="legacy", context="r-cmd-check-installed", file="test_model.R",
+             test_title="fixture", reason="legacy skip", expected_count=1,
+             rationale="unexpected stale allowance", expires="2027-03-03")
+    ]
     report = valid_nosuggests_report(policy)
     if mutation == "missing-allowance":
         report["matched_allowances"].pop()
@@ -768,7 +774,8 @@ def test_unit_adapter_rejects_malformed_violation_objects_even_when_non_green(
 def test_unit_adapter_rejects_skip_message_that_disagrees_with_reason(
     tmp_path, policy
 ):
-    report = valid_nosuggests_report(policy)
+    report = detailed_report("r-cmd-check-installed", "installed",
+                             [detailed_case(), detailed_case("skip", reason="old reason")])
     report["cases"][1]["message"] = "Reason: changed reason"
 
     completed, result = run_adapter(tmp_path, report, "nosuggests")

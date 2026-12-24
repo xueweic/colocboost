@@ -267,7 +267,7 @@ SPECIAL_NATIVE_BINDINGS = {
     },
     "blis": {
         "dockerfile": ".github/ci/images/blis/Dockerfile",
-        "dockerfile_sha256": "037eb1d4a5705762be759ccd87c7ba9b81f035d268f0d6e29b20993b2d7852ac",
+        "dockerfile_sha256": "d4ed9245dfce6c821f8b60319e83a24e3680242312493e5ad3f81ab1c775b0b6",
         "base_image": "docker.io/library/fedora@sha256:be9d65e2344d805cc11114319c685ecaa96b6d9b4350a0a6460cdb931babbd19",
         "r_source_url": "https://svn.r-project.org/R/trunk",
         "r_source_revision": 90483,
@@ -279,7 +279,7 @@ SPECIAL_NATIVE_BINDINGS = {
     },
     "noomp": {
         "dockerfile": ".github/ci/images/noomp/Dockerfile",
-        "dockerfile_sha256": "d1d3dc7f60ccbe1f73cf49c40cf74a06422106a97395c15c35e29bbda20ac87f",
+        "dockerfile_sha256": "ff2d07011155400d9efb4effd321b7d3f1977d96e5a69b4573a295350dc8f8bd",
         "base_image": "docker.io/library/fedora@sha256:be9d65e2344d805cc11114319c685ecaa96b6d9b4350a0a6460cdb931babbd19",
         "r_source_url": "https://svn.r-project.org/R/trunk",
         "r_source_revision": 90483,
@@ -659,13 +659,7 @@ WAIVER_FIELDS = {
     "rationale",
     "expires",
 }
-EXPECTED_WAIVERS = {
-    "installed-model-init-data": ("r-cmd-check-installed", "test_model.R", "colocboost_init_data correctly initializes data", "colocboost_init_data not directly accessible", 1, "The legacy installed-package test cannot access this unexported internal; source-mode tests exercise it.", "2027-03-03"),
-    "installed-model-dictionary-mapping": ("r-cmd-check-installed", "test_model.R", "colocboost correctly maps focal outcome to keep_variables with dict_keep_variables", "colocboost_init_data not directly accessible for integration test", 1, "The legacy installed-package integration branch cannot access this unexported internal; source-mode tests exercise it.", "2027-03-03"),
-    "installed-model-assemble": ("r-cmd-check-installed", "test_model.R", "colocboost_assemble processes model results", "colocboost_assemble not directly accessible", 1, "The legacy installed-package test cannot access this unexported internal; source-mode tests exercise it.", "2027-03-03"),
-    "installed-model-workhorse": ("r-cmd-check-installed", "test_model.R", "colocboost_workhorse performs boosting iterations", "colocboost_workhorse not directly accessible", 1, "The legacy installed-package test cannot access this unexported internal; source-mode tests exercise it.", "2027-03-03"),
-    "installed-utils-dictionary-mapping": ("r-cmd-check-installed", "test_utils.R", "colocboost_init_data handles complex dictionary mappings", "colocboost_init_data not directly accessible", 1, "The legacy installed-package test cannot access this unexported internal; source-mode tests exercise it.", "2027-03-03"),
-}
+EXPECTED_WAIVERS = {}
 EXPECTED_MKL_POLICY = {
     "required_library_patterns": [
         r"(?i)(?:^|/)libmkl_gf_lp64(?:\.so(?:\.\d+)*)?(?:$|\s)",

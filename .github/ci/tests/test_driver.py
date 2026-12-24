@@ -93,12 +93,13 @@ def test_native_wrapper_preserves_absolute_path_and_argv_with_spaces(tmp_path):
     ]
 
 
-def test_native_shell_wrapper_may_be_nonexecutable_when_hash_bound(tmp_path):
+@pytest.mark.parametrize("shebang", ["#!/bin/sh", "#! /bin/bash", "#!/bin/bash"])
+def test_native_shell_wrapper_may_be_nonexecutable_when_hash_bound(tmp_path, shebang):
     tarball, metadata = make_artifact(tmp_path)
     marker = tmp_path / "called"
     wrapper = tmp_path / "bin" / "r-check"
     wrapper.parent.mkdir(parents=True)
-    wrapper.write_text(f"#!/bin/sh\nprintf called > '{marker}'\n")
+    wrapper.write_text(f"{shebang}\nprintf called > '{marker}'\n")
     system_r = make_executable(wrapper.parent / "R")
     environment = os.environ.copy()
     environment["PATH"] = os.fspath(system_r.parent)
@@ -117,6 +118,22 @@ def test_native_shell_wrapper_may_be_nonexecutable_when_hash_bound(tmp_path):
         required_r_executable=system_r, environment=environment,
     ) == 0
     assert marker.read_text() == "called"
+
+
+@pytest.mark.parametrize("shebang", ["#!/usr/bin/env bash", "#! /bin/bash -x", "#!/tmp/sh", ""])
+def test_nonexecutable_wrappers_reject_untrusted_interpreters(tmp_path, shebang):
+    wrapper = tmp_path / "wrapper"
+    wrapper.write_text(f"{shebang}\nexit 0\n")
+    with pytest.raises(ValueError, match="non-executable native wrapper"):
+        driver._build_command("native-wrapper", wrapper, [], None)
+
+
+def test_nonexecutable_rhub_bash_wrapper_uses_fixed_interpreter(tmp_path):
+    wrapper = tmp_path / "r-check"
+    wrapper.write_text("#! /bin/bash\nexit 0\n")
+    command, invoked = driver._build_command("native-wrapper", wrapper, ["a b"], None)
+    assert invoked == Path("/bin/bash").resolve()
+    assert command == [str(invoked), str(wrapper), "a b"]
 
 
 def test_native_shell_wrapper_resolves_trusted_system_shell_symlink(tmp_path, monkeypatch):
