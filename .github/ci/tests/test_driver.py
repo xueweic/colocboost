@@ -136,6 +136,14 @@ def test_nonexecutable_rhub_bash_wrapper_uses_fixed_interpreter(tmp_path):
     assert command == [str(invoked), str(wrapper), "a b"]
 
 
+def test_shell_resolves_symlinked_bin_directory(tmp_path, monkeypatch):
+    target = make_executable(tmp_path / "usr" / "bin" / "sh")
+    bindir = tmp_path / "bin"
+    bindir.symlink_to(target.parent, target_is_directory=True)
+    monkeypatch.setattr(driver, "SYSTEM_SHELL_PATH", bindir / "sh")
+    assert driver._trusted_system_shell(b"#!/bin/sh") == target.resolve()
+
+
 def test_native_shell_wrapper_resolves_trusted_system_shell_symlink(tmp_path, monkeypatch):
     target = make_executable(tmp_path / "bin" / "dash")
     shell = tmp_path / "bin" / "sh"

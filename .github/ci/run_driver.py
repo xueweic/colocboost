@@ -79,8 +79,8 @@ def _trusted_system_shell(shebang: bytes) -> Path:
         shell = Path("/bin/bash")
     else:
         raise ValueError("non-executable native wrapper must use /bin/sh or /bin/bash")
-    if shell.is_symlink():
-        shell = shell.resolve(strict=True)
+    # On merged-/usr Linux, /bin itself is a symlink.
+    shell = shell.resolve(strict=True)
     return _require_executable(shell, label="native wrapper shell")
 
 
