@@ -10,11 +10,12 @@ on:
       - README.md
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[retry-ci]') && 'retry' || 'normal' }}
   cancel-in-progress: true
 
 jobs:
   ci:
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[retry-ci]') }}
     name: CI (${{ matrix.platform }} / ${{ matrix.environment }})
     runs-on: ${{ matrix.runner }}
     env:

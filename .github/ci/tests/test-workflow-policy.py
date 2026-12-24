@@ -27,6 +27,11 @@ def load_workflow():
     document = yaml.safe_load(text)
     assert isinstance(document, dict)
     assert "on" in document, 'workflow must quote the top-level "on" key'
+    matrices = yaml.safe_load((ROOT / ".github/ci/runner-matrices.yml").read_text())
+    for job, rows in matrices.items():
+        spec = document["jobs"][job]["strategy"]["matrix"]
+        assert spec["include"] == "${{ fromJSON(needs.prepare.outputs." + job.replace("-", "_") + ") }}"
+        spec["include"] = rows
     return text, document
 
 
@@ -58,7 +63,7 @@ def test_triggers_permissions_concurrency_and_job_inventory_are_exact():
         "RCPP_PARALLEL_NUM_THREADS": "1",
     }
     assert workflow["concurrency"] == {
-        "group": "cran-preflight-${{ github.event_name }}-${{ github.ref }}",
+        "group": "cran-preflight-${{ github.event_name }}-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[retry-ci]') && 'retry' || 'normal' }}",
         "cancel-in-progress": True,
     }
     assert set(workflow["jobs"]) == {
@@ -693,6 +698,9 @@ def test_prepare_builds_one_source_with_local_r45_and_uploads_only_its_contract(
 
     assert prepare["runs-on"] == "ubuntu-24.04"
     assert prepare["outputs"] == {
+        "remaining_docker": "${{ steps.select.outputs.remaining_docker }}",
+        "primary_platform": "${{ steps.select.outputs.primary_platform }}",
+        "primary_linux": "${{ steps.select.outputs.primary_linux }}",
         "source_sha": "${{ steps.prepare-source.outputs.source_sha }}",
         "event_sha": "${{ steps.prepare-source.outputs.event_sha }}",
         "tarball_filename": "${{ steps.prepare-source.outputs.tarball_filename }}",
@@ -846,3 +854,14 @@ def test_every_preflight_job_has_conservative_timeout():
     assert jobs["remaining-docker"]["timeout-minutes"] == "${{ matrix.dockerfile != '' && 120 || 60 }}"
     for name in set(jobs) - {"prepare", "summary-gate", "linux-arm64-compare", "active-rhub", "remaining-docker"}:
         assert jobs[name]["timeout-minutes"] == 60
+
+
+def test_retry_is_separate_and_does_not_claim_full_coverage():
+    _, workflow = load_workflow()
+    assert "[retry-ci]" in workflow["concurrency"]["group"]
+    assert "!contains(github.event.head_commit.message, '[retry-ci]')" in workflow["jobs"]["mkl"]["if"]
+    for name, job in workflow["jobs"].items():
+        if name in {"primary-linux", "primary-platform", "remaining-docker"}:
+            assert "[retry-ci]" in job["if"]
+        elif name not in {"prepare", "mkl"}:
+            assert "[retry-ci]" not in job["if"] and "[full-cran]" in job["if"]

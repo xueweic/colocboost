@@ -255,7 +255,7 @@ coverage:
     driver: native-wrapper
     image: local/colocboost-blis-proxy
     dockerfile: .github/ci/images/blis/Dockerfile
-    dockerfile_sha256: d4ed9245dfce6c821f8b60319e83a24e3680242312493e5ad3f81ab1c775b0b6
+    dockerfile_sha256: 94a35ba4bbbd1a5e382ba9dd27c2a12bf56a4ef628e963c4b73a51b3788b7aae
     base_image: docker.io/library/fedora@sha256:be9d65e2344d805cc11114319c685ecaa96b6d9b4350a0a6460cdb931babbd19
     r_source_url: https://svn.r-project.org/R/trunk
     r_source_revision: 90483
@@ -526,7 +526,7 @@ coverage:
     driver: native-wrapper
     image: local/colocboost-noomp-proxy
     dockerfile: .github/ci/images/noomp/Dockerfile
-    dockerfile_sha256: ff2d07011155400d9efb4effd321b7d3f1977d96e5a69b4573a295350dc8f8bd
+    dockerfile_sha256: e43ecd7c44510fd322a119b2ff7b8e86e95b872d6bd219f06a032dc9e0354784
     base_image: docker.io/library/fedora@sha256:be9d65e2344d805cc11114319c685ecaa96b6d9b4350a0a6460cdb931babbd19
     r_source_url: https://svn.r-project.org/R/trunk
     r_source_revision: 90483

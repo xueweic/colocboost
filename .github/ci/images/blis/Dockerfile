@@ -6,7 +6,7 @@ ENV LD_LIBRARY_PATH=/opt/blis-install/lib
 RUN dnf -y install clang git subversion make gcc gcc-gfortran gcc-c++ tar xz curl which \
     libcurl-devel openssl-devel zlib-devel bzip2-devel xz-devel pcre2-devel readline-devel \
     libicu-devel libjpeg-turbo-devel libpng-devel libtiff-devel cairo-devel texinfo perl \
-    libXt-devel cmake libuv-devel pkgconf-pkg-config \
+    glibc-langpack-en libXt-devel cmake libuv-devel pkgconf-pkg-config \
  && git clone --depth 1 --branch 2.0 https://github.com/flame/blis.git /opt/blis \
  && cd /opt/blis && git fetch --depth 1 origin e8566eb3e773fb54d11b33e371d13f22d2941e50 \
  && git checkout --detach e8566eb3e773fb54d11b33e371d13f22d2941e50 \
@@ -16,8 +16,8 @@ RUN dnf -y install clang git subversion make gcc gcc-gfortran gcc-c++ tar xz cur
  && cd /opt/R-src \
  && LC_ALL=C TZ=GMT svn info -r 90483 https://svn.r-project.org/R/trunk > SVNINFO \
  && sh tools/fetch-recommended \
- && ./configure --with-blas='-L/opt/blis-install/lib -lblis' --prefix=/opt/R/devel-blis \
- && make -j2 && make install \
+ && ./configure --with-blas='-L/opt/blis-install/lib -lblis' --prefix=/opt/R/devel-blis --libdir=/opt/R/devel-blis/lib \
+ && make -j2 && mkdir -p /opt/R/devel-blis/lib/R/lib && make install \
  && mkdir -p /opt/blis-library \
  && R_LIBS_USER=/opt/blis-library /opt/R/devel-blis/bin/R --vanilla -s \
     -e 'wanted <- c("testthat", "Rfast", "matrixStats", "knitr", "rmarkdown", "ashr", "MASS", "susieR", "yaml", "jsonlite")' \
@@ -28,3 +28,5 @@ RUN dnf -y install clang git subversion make gcc gcc-gfortran gcc-c++ tar xz cur
  && dnf clean all
 
 ENV BLIS_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 R_LIBS_USER=/opt/blis-library PATH=/opt/R/devel-blis/bin:$PATH
+
+ENV LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8

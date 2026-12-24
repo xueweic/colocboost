@@ -148,10 +148,10 @@ def test_rlibro_requires_readonly_mount_flags_not_superblock_flags():
 def test_remaining_docker_inputs_match_pinned_builds():
     import hashlib
     import yaml
-    workflow = yaml.safe_load((CI_DIR.parent / "workflows" / "cran-preflight.yml").read_text())
+    matrices = yaml.safe_load((CI_DIR / "runner-matrices.yml").read_text())
     manifest = yaml.safe_load((CI_DIR / "check-matrix.yml").read_text())
     rows = {row["id"]: row for row in manifest["coverage"]}
-    for job in workflow["jobs"]["remaining-docker"]["strategy"]["matrix"]["include"]:
+    for job in matrices["remaining-docker"]:
         if not job["dockerfile"]:
             continue
         name = job["environment_id"]

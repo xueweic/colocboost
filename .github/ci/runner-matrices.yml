@@ -1,0 +1,162 @@
+primary-linux:
+  - environment_id: r-devel-linux-x86-64-debian-clang
+    image: ghcr.io/r-hub/containers/clang22@sha256:f4193769412c461365849dd664b3d42bd2a0aebe520eab3ae6cd426a19d8b71e
+    system_r: /opt/R/devel/bin/R
+    runtime_profile: clang22
+    check_profile: standard-no-documentation
+    check_args: --no-manual --no-build-vignettes
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: a42092f0de63c4a9c1bed3c1c9b341b32c51f72335169d02732318c102646090
+  - environment_id: r-devel-linux-x86-64-debian-gcc
+    image: ghcr.io/r-hub/containers/ubuntu-gcc16@sha256:2e9576e51ad17a706887b7e06fc4057388765226ec795f3c7af0e7348fb8fbf1
+    system_r: /opt/R/devel/bin/R
+    runtime_profile: ubuntu-gcc16
+    check_profile: standard-no-documentation
+    check_args: --no-manual --no-build-vignettes
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: a42092f0de63c4a9c1bed3c1c9b341b32c51f72335169d02732318c102646090
+  - environment_id: r-devel-linux-x86-64-fedora-clang
+    image: ghcr.io/r-hub/containers/clang22@sha256:f4193769412c461365849dd664b3d42bd2a0aebe520eab3ae6cd426a19d8b71e
+    system_r: /opt/R/devel/bin/R
+    runtime_profile: clang22
+    check_profile: standard-no-documentation
+    check_args: --no-manual --no-build-vignettes
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: a42092f0de63c4a9c1bed3c1c9b341b32c51f72335169d02732318c102646090
+  - environment_id: r-devel-linux-x86-64-fedora-gcc
+    image: ghcr.io/r-hub/containers/gcc16@sha256:1127418efe3938f0e72fc29c55596a8cdde03293928b60aeb0ac44b6586960d2
+    system_r: /opt/R/devel-gcc16/bin/R
+    runtime_profile: gcc16
+    check_profile: standard-no-documentation
+    check_args: --no-manual --no-build-vignettes
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: a42092f0de63c4a9c1bed3c1c9b341b32c51f72335169d02732318c102646090
+  - environment_id: r-patched-linux-x86-64
+    image: ghcr.io/r-hub/containers/ubuntu-next@sha256:1c29eed93b0aa05fe147e476e6b3510a09fb0476460eeefbbe99a4a1eb2c3bd9
+    system_r: /opt/R/next/bin/R
+    runtime_profile: ubuntu-next
+    check_profile: standard-no-documentation
+    check_args: --no-manual --no-build-vignettes
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: a42092f0de63c4a9c1bed3c1c9b341b32c51f72335169d02732318c102646090
+  - environment_id: r-release-linux-x86-64
+    image: ghcr.io/r-hub/containers/ubuntu-release@sha256:714722b7ecb4307fbf88a707f83fb045181482c0c8ce6086a0e26860416ca9c2
+    system_r: /opt/R/release/bin/R
+    runtime_profile: ubuntu-release
+    check_profile: full-documentation
+    check_args: ""
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: a42092f0de63c4a9c1bed3c1c9b341b32c51f72335169d02732318c102646090
+primary-platform:
+  - environment_id: r-devel-windows-x86-64
+    runner: windows-2022
+    setup_r_selector: devel
+    system_r: C:/R/bin/R.exe
+    check_args: --as-cran --no-manual --no-build-vignettes
+    unit_enabled: true
+    expected_r_kind: devel
+    expected_os: windows
+    expected_architecture: x86_64
+  - environment_id: r-release-windows-x86-64
+    runner: windows-2022
+    setup_r_selector: release
+    system_r: C:/R/bin/R.exe
+    check_args: --as-cran --no-manual --no-build-vignettes
+    unit_enabled: true
+    expected_r_kind: release
+    expected_os: windows
+    expected_architecture: x86_64
+  - environment_id: r-oldrel-windows-x86-64
+    runner: windows-2022
+    setup_r_selector: oldrel-1
+    system_r: C:/R/bin/R.exe
+    check_args: --as-cran --no-manual --no-build-vignettes
+    unit_enabled: true
+    expected_r_kind: release
+    expected_os: windows
+    expected_architecture: x86_64
+  - environment_id: r-release-macos-arm64
+    runner: macos-15
+    setup_r_selector: release
+    system_r: /Library/Frameworks/R.framework/Resources/bin/R
+    check_args: --as-cran --no-manual --no-build-vignettes
+    unit_enabled: true
+    expected_r_kind: release
+    expected_os: macos
+    expected_architecture: aarch64
+  - environment_id: r-oldrel-macos-arm64
+    runner: macos-15
+    setup_r_selector: oldrel-1
+    system_r: /Library/Frameworks/R.framework/Resources/bin/R
+    check_args: --as-cran --no-manual --no-build-vignettes
+    unit_enabled: true
+    expected_r_kind: release
+    expected_os: macos
+    expected_architecture: aarch64
+  - environment_id: r-release-macos-x86-64
+    runner: macos-15-intel
+    setup_r_selector: release
+    system_r: /Library/Frameworks/R.framework/Resources/bin/R
+    check_args: --as-cran --no-manual --no-build-vignettes
+    unit_enabled: true
+    expected_r_kind: release
+    expected_os: macos
+    expected_architecture: x86_64
+  - environment_id: r-oldrel-macos-x86-64
+    runner: macos-15-intel
+    setup_r_selector: oldrel-1
+    system_r: /Library/Frameworks/R.framework/Resources/bin/R
+    check_args: --as-cran --no-manual --no-build-vignettes
+    unit_enabled: true
+    expected_r_kind: release
+    expected_os: macos
+    expected_architecture: x86_64
+  - environment_id: m1mac
+    runner: macos-15
+    setup_r_selector: devel
+    system_r: /Library/Frameworks/R.framework/Resources/bin/R
+    check_args: --as-cran --no-manual --no-build-vignettes
+    unit_enabled: false
+    expected_r_kind: devel
+    expected_os: macos
+    expected_architecture: aarch64
+remaining-docker:
+  - environment_id: blis
+    image: local/colocboost-blis-proxy
+    dockerfile: .github/ci/images/blis/Dockerfile
+    dockerfile_sha256: 94a35ba4bbbd1a5e382ba9dd27c2a12bf56a4ef628e963c4b73a51b3788b7aae
+    wrapper: /usr/local/bin/r-check
+    r_binary: /opt/R/devel-blis/bin/R
+    direct: false
+    prepare: false
+    user: 0:0
+    unit_enabled: true
+  - environment_id: noomp
+    image: local/colocboost-noomp-proxy
+    dockerfile: .github/ci/images/noomp/Dockerfile
+    dockerfile_sha256: e43ecd7c44510fd322a119b2ff7b8e86e95b872d6bd219f06a032dc9e0354784
+    wrapper: /usr/local/bin/r-check
+    r_binary: /opt/R/devel-noomp/bin/R
+    direct: false
+    prepare: false
+    user: 0:0
+    unit_enabled: false
+  - environment_id: rlibro
+    image: local/colocboost-rlibro-proxy
+    dockerfile: .github/ci/images/rlibro/Dockerfile
+    dockerfile_sha256: f26b757d16a579880abe472dd3eb8a76cf0198ac0f79870029d73dcf1bfdee1f
+    wrapper: ""
+    r_binary: /opt/R/devel/bin/R
+    direct: true
+    prepare: true
+    user: "1000:1000"
+    unit_enabled: false
+  - environment_id: musl
+    image: ghcr.io/bastistician/rcheck-musl@sha256:8b33a511897c8025a84072efdb97dc0a58292428700bf90e6628a438134c453d
+    dockerfile: ""
+    wrapper: ""
+    r_binary: /R/bin/R
+    direct: true
+    prepare: true
+    user: 0:0
+    unit_enabled: false
