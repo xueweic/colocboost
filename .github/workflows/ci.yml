@@ -1,6 +1,8 @@
 name: Continuous Integration
 
 on:
+  push:
+    branches: [codex/full-cran-audit-a6dc3f6]
   pull_request:
     paths-ignore:
       - .github/*
@@ -8,11 +10,12 @@ on:
       - README.md
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[retry-ci]') && 'retry' || 'normal' }}
   cancel-in-progress: true
 
 jobs:
   ci:
+    if: ${{ github.event_name != 'push' || (!contains(github.event.head_commit.message, '[retry-ci]') && !contains(github.event.head_commit.message, '[full-cran]')) }}
     name: CI (${{ matrix.platform }} / ${{ matrix.environment }})
     runs-on: ${{ matrix.runner }}
     env:
@@ -36,9 +39,9 @@ jobs:
 
       - name: Create TOML from recipe
         run: |
-          .github/workflows/create_toml_from_yaml.sh ${GITHUB_WORKSPACE}
+          .github/workflows/create_toml_from_yaml.sh "${GITHUB_WORKSPACE}"
           mkdir /tmp/pixi
-          mv ${GITHUB_WORKSPACE}/pixi.toml /tmp/pixi
+          mv "${GITHUB_WORKSPACE}/pixi.toml" /tmp/pixi
 
       - name: Setup pixi
         uses: prefix-dev/setup-pixi@v0.11.4
