@@ -4,6 +4,7 @@ output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Visualization of ColocBoost Results}
   %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteDepends{rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 

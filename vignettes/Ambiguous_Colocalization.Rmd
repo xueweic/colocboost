@@ -4,6 +4,7 @@ output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Ambiguous Colocalization from Trait-Specific Effects}
   %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteDepends{rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
@@ -109,7 +110,7 @@ intersect(susie_eQTL$sets$cs$L1, susie_GWAS$sets$cs$L1)
 
 To visualize the fine-mapping results,
 
-```{r plot-susie}
+```{r plot-susie, eval = requireNamespace("susieR", quietly = TRUE)}
 susieR::susie_plot(susie_eQTL, y = "PIP", pos = 2000:n_variables)
 susieR::susie_plot(susie_GWAS, y = "PIP", pos = 2000:n_variables)
 ```

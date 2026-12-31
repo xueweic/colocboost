@@ -3,6 +3,14 @@
 This update focuses on LD-free colocalization with summary statistics. It also
 includes minor bug fixes.
 
+## Source package size
+
+The source tarball for colocboost 1.0.11 is 7.79 MB (7,788,123 bytes).
+Most of its size comes from six example datasets and the files for 17
+vignettes. The archive includes eight original figures so users can rebuild
+the vignettes. The same figures are embedded in the self-contained HTML
+files so users can read the tutorials offline.
+
 ## Installed package size
 
 The check for version 1.0.10 reported an installed size of 7.1 MB,

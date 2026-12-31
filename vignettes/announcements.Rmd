@@ -4,13 +4,14 @@ output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{News}
   %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteDepends{rmarkdown}
   %\VignetteEncoding{UTF-8}
 
 ---
 
 ## ColocBoost on the media
 
-- *April 20, 2025*: The [ColocBoost preprint](https://www.medrxiv.org/content/10.1101/2025.04.17.25326042v3.full) was posted on medRxiv.
+- *April 20, 2025*: The [ColocBoost preprint](https://doi.org/10.1101/2025.04.17.25326042) was posted on medRxiv.
 - *May 2, 2025*: `colocboost` R package is available on [CRAN](https://CRAN.R-project.org/package=colocboost).
 
 ## Software updates

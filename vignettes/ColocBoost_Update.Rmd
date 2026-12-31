@@ -4,6 +4,7 @@ output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Animation Example: Proximity Gradient Boosting Algorithm}
   %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteDepends{rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
@@ -30,4 +31,4 @@ knitr::include_graphics("figures/ColocBoost_update.gif")
 ```
 
 
-For details, see [Cao et al. (2025)](https://www.medrxiv.org/content/10.1101/2025.04.17.25326042v3.full) and the [GitHub repository](https://github.com/StatFunGen/colocboost).
+For details, see [Cao et al. (2025)](https://doi.org/10.1101/2025.04.17.25326042) and the [GitHub repository](https://github.com/StatFunGen/colocboost).

@@ -4,6 +4,7 @@ output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{LD mismatch and LD-free Colocalization}
   %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteDepends{rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
@@ -140,7 +141,7 @@ Users should interpret the results with caution, especially in regions with comp
 
 ColocBoost also provides a flexibility to use HyPrColoc compatible format for summary statistics without LD matrix.
 
-```{r hyprcoloc-compatible}
+```{r hyprcoloc-compatible, eval = requireNamespace("susieR", quietly = TRUE)}
 # Loading the Dataset
 data(Ind_5traits)
 X <- Ind_5traits$X

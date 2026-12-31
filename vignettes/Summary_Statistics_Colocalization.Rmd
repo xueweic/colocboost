@@ -4,6 +4,7 @@ output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Summary Statistics Data Colocalization}
   %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteDepends{rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
 
@@ -218,7 +219,7 @@ res$cos_details$cos$cos_index
 
 ColocBoost also provides a flexibility to use HyPrColoc compatible format for summary statistics with and without LD matrix.
 
-```{r hyprcoloc-compatible}
+```{r hyprcoloc-compatible, eval = requireNamespace("susieR", quietly = TRUE)}
 # Loading the Dataset
 data(Ind_5traits)
 X <- Ind_5traits$X
