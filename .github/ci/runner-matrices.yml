@@ -76,7 +76,7 @@ primary-platform:
     expected_os: windows
     expected_architecture: x86_64
   - environment_id: r-release-macos-arm64
-    runner: macos-15
+    runner: macos-latest
     setup_r_selector: release
     system_r: /Library/Frameworks/R.framework/Resources/bin/R
     check_args: --as-cran --no-manual --no-build-vignettes
@@ -85,7 +85,7 @@ primary-platform:
     expected_os: macos
     expected_architecture: aarch64
   - environment_id: r-oldrel-macos-arm64
-    runner: macos-15
+    runner: macos-latest
     setup_r_selector: oldrel-1
     system_r: /Library/Frameworks/R.framework/Resources/bin/R
     check_args: --as-cran --no-manual --no-build-vignettes
@@ -112,7 +112,7 @@ primary-platform:
     expected_os: macos
     expected_architecture: x86_64
   - environment_id: m1mac
-    runner: macos-15
+    runner: macos-latest
     setup_r_selector: devel
     system_r: /Library/Frameworks/R.framework/Resources/bin/R
     check_args: --as-cran --no-manual --no-build-vignettes
@@ -144,7 +144,7 @@ remaining-docker:
   - environment_id: rlibro
     image: local/colocboost-rlibro-proxy
     dockerfile: .github/ci/images/rlibro/Dockerfile
-    dockerfile_sha256: f26b757d16a579880abe472dd3eb8a76cf0198ac0f79870029d73dcf1bfdee1f
+    dockerfile_sha256: 15c594cbf6929611c1268510b67263a1934ed30072ee4d18ef408433d850e3f2
     wrapper: ""
     r_binary: /opt/R/devel/bin/R
     direct: true
@@ -160,3 +160,129 @@ remaining-docker:
     prepare: true
     user: 0:0
     unit_enabled: false
+
+active-rhub:
+  - environment_id: atlas
+    image: ghcr.io/r-hub/containers/atlas@sha256:7597f7d0b6b2f009ae7bb425391523d8f4388223238db50d7dfb1572add63a88
+    system_r: /opt/R/devel/bin/R
+    runtime_profile: atlas
+    check_args: --no-manual --no-build-vignettes
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: a42092f0de63c4a9c1bed3c1c9b341b32c51f72335169d02732318c102646090
+    unit_enabled: true
+    file_purpose: ""
+    file_path: ""
+  - environment_id: openblas
+    image: ghcr.io/r-hub/containers/gcc16@sha256:1127418efe3938f0e72fc29c55596a8cdde03293928b60aeb0ac44b6586960d2
+    system_r: /opt/R/devel-gcc16/bin/R
+    runtime_profile: openblas
+    check_args: --no-manual --no-build-vignettes
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: a42092f0de63c4a9c1bed3c1c9b341b32c51f72335169d02732318c102646090
+    unit_enabled: true
+    file_purpose: ""
+    file_path: ""
+  - environment_id: rcnst
+    image: ghcr.io/r-hub/containers/ubuntu-clang@sha256:b66e5f86ce6f8fa3e6afd497fabfdb3aeac79c74ee3525e8a8814de79aa2bc82
+    system_r: /opt/R/devel/bin/R
+    runtime_profile: rcnst
+    check_args: --no-manual --no-build-vignettes
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: a42092f0de63c4a9c1bed3c1c9b341b32c51f72335169d02732318c102646090
+    unit_enabled: false
+    file_purpose: ""
+    file_path: ""
+  - environment_id: clang-asan
+    image: ghcr.io/r-hub/containers/clang-asan@sha256:dfab3d2274151577eb705d2be9acd3391798ba4b56d384ca9df84544e5b6be96
+    system_r: /opt/R/devel-asan/bin/R
+    runtime_profile: clang-asan
+    check_args: --extra-arch --no-stop-on-test-error --no-manual --no-build-vignettes
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: 9732ef12761fd6ecd4631dd6ce0861fbbbd68fb33f6e7643745ec36de456b4f9
+    unit_enabled: false
+    file_purpose: ""
+    file_path: ""
+  - environment_id: clang-ubsan
+    image: ghcr.io/r-hub/containers/clang-ubsan@sha256:a58b00b52e9c4b210c3474eac4c28dc18bf70c912d75bb45e466410452a694e6
+    system_r: /opt/R/devel-asan/bin/R
+    runtime_profile: clang-ubsan
+    check_args: --extra-arch --no-stop-on-test-error --no-manual --no-build-vignettes
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: 9732ef12761fd6ecd4631dd6ce0861fbbbd68fb33f6e7643745ec36de456b4f9
+    unit_enabled: false
+    file_purpose: ""
+    file_path: ""
+  - environment_id: donttest
+    image: ghcr.io/r-hub/containers/donttest@sha256:fd1942c8b8627d7e1d80582a023b2792acfa158a6edfeeeba3edd27a52c57967
+    system_r: /opt/R/devel/bin/R
+    runtime_profile: donttest
+    check_args: --no-manual --no-build-vignettes
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: a42092f0de63c4a9c1bed3c1c9b341b32c51f72335169d02732318c102646090
+    unit_enabled: false
+    file_purpose: ""
+    file_path: ""
+  - environment_id: gcc-asan
+    image: ghcr.io/r-hub/containers/gcc-asan@sha256:32c9ad423cbca983bae893c2f0f44021ddbd5ac236c29fba8078b97acd80d78f
+    system_r: /opt/R/devel/bin/R
+    runtime_profile: gcc-asan
+    check_args: --no-manual --no-build-vignettes
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: a42092f0de63c4a9c1bed3c1c9b341b32c51f72335169d02732318c102646090
+    unit_enabled: false
+    file_purpose: ""
+    file_path: ""
+  - environment_id: gcc-ubsan
+    image: ghcr.io/r-hub/containers/gcc-asan@sha256:32c9ad423cbca983bae893c2f0f44021ddbd5ac236c29fba8078b97acd80d78f
+    system_r: /opt/R/devel/bin/R
+    runtime_profile: gcc-ubsan
+    check_args: --no-manual --no-build-vignettes
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: a42092f0de63c4a9c1bed3c1c9b341b32c51f72335169d02732318c102646090
+    unit_enabled: false
+    file_purpose: ""
+    file_path: ""
+  - environment_id: nold
+    image: ghcr.io/r-hub/containers/nold@sha256:9dac23acd0e610b5fb5f82957c8136ffc6acf216a328a067795241542b3dc091
+    system_r: /opt/R/devel-nold/bin/R
+    runtime_profile: nold
+    check_args: --no-manual --no-build-vignettes
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: a42092f0de63c4a9c1bed3c1c9b341b32c51f72335169d02732318c102646090
+    unit_enabled: false
+    file_purpose: ""
+    file_path: ""
+  - environment_id: valgrind
+    image: ghcr.io/r-hub/containers/valgrind@sha256:98dfda5016513c269e33c8155ea57745d977dad4b1a703b28db82fcb1237ef9c
+    system_r: /opt/R/devel-valgrind/bin/R
+    runtime_profile: valgrind
+    check_args: --use-valgrind --extra-arch --no-stop-on-test-error --no-manual --no-build-vignettes
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: 79261a338b0a381a157cf2025ef40f389b3906fb4711d14b7a72314f5316cbc8
+    unit_enabled: false
+    file_purpose: valgrind-suppression
+    file_path: /usr/libexec/valgrind/default.supp
+  - environment_id: vnu
+    image: ghcr.io/r-hub/containers/vnu@sha256:03f45d5944fc092627cae2e944f16f037fed9795f8768c90d9511799098a7884
+    system_r: /opt/R/release/bin/R
+    runtime_profile: vnu
+    check_args: --no-manual --no-build-vignettes
+    wrapper: /usr/local/bin/r-check
+    wrapper_sha256: 0de8ba373ec3bbe81b84122857d071dda4eee72e035d3180464607837c0bb089
+    unit_enabled: false
+    file_purpose: vnu-dispatcher
+    file_path: /usr/local/bin/vnu.sh
+
+linux-arm64:
+  - architecture: amd64
+    runner: ubuntu-24.04
+    image: ghcr.io/r-devel/rcheckserver/ubuntu@sha256:ef57b4fbbcc76a173e53622143d59f8d4a97978481237e81153af23b03c66e9c
+    platform: linux/amd64
+    index: ghcr.io/r-devel/rcheckserver/ubuntu@sha256:74f3781764e90b6c4bf8e300c788b0f853e867289585f020dd3b842180c08bf6
+    system_r: /usr/bin/R
+  - architecture: arm64
+    runner: ubuntu-24.04-arm
+    image: ghcr.io/r-devel/rcheckserver/ubuntu@sha256:bcfe37df999b716bd41ffc139d242c251c06b79d82f3632b4e8c65b6eb13f050
+    platform: linux/arm64
+    index: ghcr.io/r-devel/rcheckserver/ubuntu@sha256:74f3781764e90b6c4bf8e300c788b0f853e867289585f020dd3b842180c08bf6
+    system_r: /usr/bin/R

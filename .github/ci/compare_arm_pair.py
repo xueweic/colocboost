@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import stat
@@ -12,6 +13,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from retry_source import AMD64_SHA256, ARCHIVE_SHA256, PRIOR_SHA
 from result_contract import finalize, write_provisional
 
 ARM_INDEX = "ghcr.io/r-devel/rcheckserver/ubuntu@sha256:74f3781764e90b6c4bf8e300c788b0f853e867289585f020dd3b842180c08bf6"
@@ -72,7 +74,14 @@ def compare_pair(
             errors.append(f"{label} evidence fields differ: missing={missing}, extra={extra}")
         if document.get("environment_id") != "linux-arm64":
             errors.append(f"{label} environment identity is not linux-arm64")
-        for key, expected_value in (("source_sha", source_sha), ("event_sha", event_sha), ("tarball_sha256", tarball_sha256)):
+        expected_event = event_sha
+        if label == "amd64" and source_sha == PRIOR_SHA and event_sha != source_sha:
+            # Reuse the byte-exact native proof only with its original source and image.
+            if (tarball_sha256 != ARCHIVE_SHA256 or
+                    hashlib.sha256(Path(amd64_path).read_bytes()).hexdigest() != AMD64_SHA256):
+                errors.append("incorrect archived amd64 evidence or source")
+            expected_event = PRIOR_SHA
+        for key, expected_value in (("source_sha", source_sha), ("event_sha", expected_event), ("tarball_sha256", tarball_sha256)):
             if document.get(key) != expected_value:
                 errors.append(f"{label} {key} does not match shared identity")
         if document.get("architecture") != label:

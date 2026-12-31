@@ -299,12 +299,50 @@ def test_donttest_rejects_a_source_package_with_donttest_blocks(tmp_path):
     assert completed.returncode != 0
 
 
+def test_valgrind_keeps_all_transcripts_before_rejecting_diagnostics(tmp_path):
+    vignette = "vign_test/Advanced_Colocalization_Scenarios.Rmd.log"
+    files = {
+        vignette: b"chunk \xff\n==42== Invalid read of size 8\n==42==    at foo\n",
+        "tests/testthat.Rout": b"==43== ERROR SUMMARY: 0 errors from 0 contexts\n",
+        "worker/partial": b"==45== Memcheck, a memory error detector\n",
+        "worker/other": b"possibly lost: 12 bytes\n",
+    }
+    completed, output, github_output, _ = invoke(
+        tmp_path, environment_id="valgrind", profile="valgrind", log=clean_log(),
+        exit_code=1, files={**files, "unrelated.rds": b"ordinary data"},
+    )
+    assert completed.returncode == 2
+    assert "Valgrind diagnostic found" in completed.stderr
+    assert not output.exists() and not github_output.exists()
+    evidence = tmp_path / "valgrind"
+    for name, raw in files.items():
+        assert (evidence / "transcripts" / name).read_bytes() == raw
+    assert not (evidence / "transcripts/unrelated.rds").exists()
+    hits = json.loads((evidence / "diagnostics.json").read_text())
+    assert hits[vignette] == {"line": 2, "match": "Invalid read"}
+    assert hits["worker/other"]["line"] == 1
+
+
 def test_valgrind_requires_a_clean_instrumented_transcript(tmp_path):
     completed, *_ = invoke(
         tmp_path, environment_id="valgrind", profile="valgrind", log=clean_log(),
         files={"tests/testthat.Rout": "ordinary R output only\n"},
     )
     assert completed.returncode != 0
+    raw = tmp_path / "valgrind/transcripts/tests/testthat.Rout"
+    assert raw.read_text() == "ordinary R output only\n"
+
+
+def test_valgrind_retains_transcripts_when_check_footer_fails(tmp_path):
+    transcript = "==42== ERROR SUMMARY: 0 errors from 0 contexts\n"
+    completed, output, github_output, _ = invoke(
+        tmp_path, environment_id="valgrind", profile="valgrind",
+        log=clean_log().replace("Status: OK", "Status: 1 ERROR"),
+        files={"tests/testthat.Rout": transcript},
+    )
+    assert completed.returncode == 2 and "footer" in completed.stderr
+    assert not output.exists() and not github_output.exists()
+    assert (tmp_path / "valgrind/transcripts/tests/testthat.Rout").read_text() == transcript
 
 
 @pytest.mark.parametrize(

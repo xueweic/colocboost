@@ -12,7 +12,8 @@ SETUP_PIXI = "prefix-dev/setup-pixi@d3f436a425481402e6a95a1d1fc10331c708cd9e"
 UPLOAD = "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a"
 DOWNLOAD = "actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131"
 SETUP_R = "r-lib/actions/setup-r@465b7d8e732ca3921382b1674c59bada9cbf3399"
-ALLOWED_ACTIONS = {CHECKOUT, SETUP_PIXI, SETUP_R, UPLOAD, DOWNLOAD}
+SETUP_PANDOC = SETUP_R.replace("/setup-r@", "/setup-pandoc@")
+ALLOWED_ACTIONS = {SETUP_PANDOC, CHECKOUT, SETUP_PIXI, SETUP_R, UPLOAD, DOWNLOAD}
 MKL_IMAGE = "ghcr.io/r-hub/containers/mkl@sha256:d84847130b3ae0b9b0402208ee17360ab527df1c448c44ba045b44524b17620a"
 NOSUGGESTS_IMAGE = "ghcr.io/r-hub/containers/nosuggests@sha256:588bd73470d657d0d2560a90e5fe036d191a89fde394b2c67c6423b71d7a12df"
 WRAPPER_SHA256 = {
@@ -208,12 +209,12 @@ def test_primary_platform_matrix_is_exact_and_binds_setup_r_identity():
             "x86_64", True,
         ),
         "r-release-macos-arm64": (
-            "macos-15", "release",
+            "macos-latest", "release",
             "/Library/Frameworks/R.framework/Resources/bin/R", "release",
             "macos", "aarch64", True,
         ),
         "r-oldrel-macos-arm64": (
-            "macos-15", "oldrel-1",
+            "macos-latest", "oldrel-1",
             "/Library/Frameworks/R.framework/Resources/bin/R", "release",
             "macos", "aarch64", True,
         ),
@@ -228,7 +229,7 @@ def test_primary_platform_matrix_is_exact_and_binds_setup_r_identity():
             "macos", "x86_64", True,
         ),
         "m1mac": (
-            "macos-15", "devel",
+            "macos-latest", "devel",
             "/Library/Frameworks/R.framework/Resources/bin/R", "devel",
             "macos", "aarch64", False,
         ),
@@ -636,7 +637,9 @@ def test_each_special_producer_finalizes_and_uploads_two_independent_results():
         job = workflow["jobs"][name]
         for step_id in ("finalize-unit", "finalize-check"):
             step = step_with_id(job, step_id)
-            assert step["if"] == "${{ always() }}"
+            unit_if = ("${{ always() && needs.prepare.outputs.retry != 'true' }}"
+                       if name == "nosuggests" else "${{ always() }}")
+            assert step["if"] == (unit_if if step_id == "finalize-unit" else "${{ always() }}")
             assert "ci-finalize-result" in step["run"]
         uploads = [
             step for step in job["steps"]
@@ -646,7 +649,8 @@ def test_each_special_producer_finalizes_and_uploads_two_independent_results():
             f"cran-preflight-result-package-check-{name}",
             f"cran-preflight-result-unit-{name}",
         }
-        assert all(step["if"] == "${{ always() }}" for step in uploads)
+        assert all(step["if"] == (unit_if if step["id"] == "upload-unit" else "${{ always() }}")
+                   for step in uploads)
         assert all(step["with"]["if-no-files-found"] == "error" for step in uploads)
         assert step_with_id(job, "producer-gate")["if"] == "${{ always() }}"
         ids = [step.get("id") for step in job["steps"]]
@@ -698,6 +702,9 @@ def test_prepare_builds_one_source_with_local_r45_and_uploads_only_its_contract(
 
     assert prepare["runs-on"] == "ubuntu-24.04"
     assert prepare["outputs"] == {
+        "retry": "${{ steps.select.outputs.retry }}",
+        "active_rhub": "${{ steps.select.outputs.active_rhub }}",
+        "linux_arm64": "${{ steps.select.outputs.linux_arm64 }}",
         "remaining_docker": "${{ steps.select.outputs.remaining_docker }}",
         "primary_platform": "${{ steps.select.outputs.primary_platform }}",
         "primary_linux": "${{ steps.select.outputs.primary_linux }}",
@@ -714,7 +721,8 @@ def test_prepare_builds_one_source_with_local_r45_and_uploads_only_its_contract(
         for step in run_steps
     )
     source = step_with_id(prepare, "prepare-source")
-    assert source["env"] == {"EVENT_SHA": "${{ github.sha }}"}
+    assert source["env"] == {"EVENT_SHA": "${{ github.sha }}", "RETRY_CI": "${{ steps.select.outputs.retry }}"}
+    assert "python -B .github/ci/retry_source.py" in source["run"]
     assert "pixi run --locked --environment local-r45 ci-prepare-source" in source["run"]
     assert '"$EVENT_SHA"' in source["run"]
     assert '"$GITHUB_OUTPUT"' in source["run"]
@@ -796,11 +804,21 @@ def test_summary_publication_and_explicit_outcome_gate_run_after_failures():
 def test_workflow_has_no_write_credentials_or_untrusted_context_in_shell():
     text, workflow = load_workflow()
     lowered = text.lower()
+    assert lowered.count("github.token") == 2
+    for name, artifact in (("prepare", "cran-preflight-source"),
+                           ("linux-arm64-compare", "cran-preflight-linux-arm64-raw-amd64")):
+        job = workflow["jobs"][name]
+        assert job["permissions"] == {"contents": "read", "actions": "read"}
+        prior, = [s for s in job["steps"] if "github-token" in s.get("with", {})]
+        assert prior["uses"] == DOWNLOAD
+        assert prior["with"]["github-token"] == "${{ github.token }}"
+        assert prior["with"]["run-id"] == "52990411859"
+        assert prior["with"]["name"] == artifact
+        assert "retry == 'true'" in prior["if"]
 
     for forbidden in (
         "pull_request_target",
         "secrets.",
-        "github.token",
         "permissions: write",
     ):
         assert forbidden not in lowered
@@ -861,7 +879,7 @@ def test_retry_is_separate_and_does_not_claim_full_coverage():
     assert "[retry-ci]" in workflow["concurrency"]["group"]
     assert "!contains(github.event.head_commit.message, '[retry-ci]')" in workflow["jobs"]["mkl"]["if"]
     for name, job in workflow["jobs"].items():
-        if name in {"primary-linux", "primary-platform", "remaining-docker"}:
+        if name in {"primary-platform", "remaining-docker", "active-rhub", "nosuggests", "linux-arm64", "linux-arm64-compare"}:
             assert "[retry-ci]" in job["if"]
         elif name not in {"prepare", "mkl"}:
             assert "[retry-ci]" not in job["if"] and "[full-cran]" in job["if"]

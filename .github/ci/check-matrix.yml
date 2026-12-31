@@ -141,7 +141,7 @@ coverage:
     cran_name: r-release-macos-arm64
     state: proxy
     driver: r-binary
-    runner: macos-15
+    runner: macos-latest
     setup_r_selector: release
     system_r: /Library/Frameworks/R.framework/Resources/bin/R
     check_args: [--as-cran, --no-manual, --no-build-vignettes]
@@ -186,7 +186,7 @@ coverage:
     cran_name: r-oldrel-macos-arm64
     state: proxy
     driver: r-binary
-    runner: macos-15
+    runner: macos-latest
     setup_r_selector: oldrel-1
     system_r: /Library/Frameworks/R.framework/Resources/bin/R
     check_args: [--as-cran, --no-manual, --no-build-vignettes]
@@ -316,7 +316,7 @@ coverage:
     cran_name: M1mac
     state: proxy
     driver: r-binary
-    runner: macos-15
+    runner: macos-latest
     system_r: /Library/Frameworks/R.framework/Resources/bin/R
     setup_r_selector: devel
     check_args: [--as-cran, --no-manual, --no-build-vignettes]

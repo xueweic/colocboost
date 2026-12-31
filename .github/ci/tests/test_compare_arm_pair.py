@@ -82,3 +82,28 @@ def test_workflow_cli_records_both_results(tmp_path, exit_code):
                  "--result", str(tmp_path / "result.json"), "--evidence", str(tmp_path / "comparison.json"),
                  "--source-sha", "a"*40, "--event-sha", "b"*40, "--tarball-sha256", "c"*64]) == exit_code
     assert json.loads((tmp_path / "result.json").read_text())["status"] == ("fail" if exit_code else "pass")
+
+
+def test_retry_requires_original_amd64_bytes_and_matching_arm_source(tmp_path, monkeypatch):
+    import hashlib
+    import compare_arm_pair as pair
+    from retry_source import PRIOR_SHA, ARCHIVE_SHA256
+
+    a, b = tmp_path / "a.json", tmp_path / "b.json"
+    event = "f" * 40
+    write(a, child("amd64", PRIOR_SHA, PRIOR_SHA, ARCHIVE_SHA256))
+    write(b, child("arm64", PRIOR_SHA, event, ARCHIVE_SHA256))
+    monkeypatch.setattr(pair, "AMD64_SHA256", hashlib.sha256(a.read_bytes()).hexdigest())
+
+    def errors(name):
+        return compare_pair(a, b, result_path=tmp_path / (name + ".json"),
+                            evidence_path=tmp_path / (name + "-proof.json"),
+                            source_sha=PRIOR_SHA, event_sha=event,
+                            tarball_sha256=ARCHIVE_SHA256)["errors"]
+
+    assert not errors("valid")
+    write(b, child("arm64", PRIOR_SHA, PRIOR_SHA, ARCHIVE_SHA256))
+    assert errors("stale-arm")
+    write(b, child("arm64", PRIOR_SHA, event, ARCHIVE_SHA256))
+    a.write_bytes(a.read_bytes() + b"\n")
+    assert errors("altered-amd")

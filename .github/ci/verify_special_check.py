@@ -172,16 +172,39 @@ def _scan_sanitizers(outputs):
             raise ValueError(f"sanitizer diagnostic found in {path.name}")
 
 
-def _scan_valgrind(outputs):
+def _scan_valgrind(outputs, check, evidence):
     harmful = re.compile(
         r"(?:Invalid (?:read|write|free)|Conditional jump or move depends on uninitialised|Use of uninitialised|(?:definitely|indirectly|possibly) lost:\s*[1-9][0-9,]*|ERROR SUMMARY:\s*[1-9][0-9,]* errors)",
         re.IGNORECASE,
     )
+    # Preserve the scanned bytes in the always-uploaded diagnostics directory.
+    # Require a fresh directory so stale transcripts cannot mix with this run.
+    evidence.mkdir(parents=True)
+    diagnostics = {}
     zero_summaries = 0
-    for path, _, text in outputs:
-        if harmful.search(text):
-            raise ValueError(f"Valgrind diagnostic found in {path.name}")
+    for path, data, text in outputs:
+        match = harmful.search(text)
+        relative = path.relative_to(check)
+        if match:
+            diagnostics[relative.as_posix()] = {
+                "line": text.count("\n", 0, match.start()) + 1,
+                "match": match.group(),
+            }
+        if (
+            match or path.name == "00install.out"
+            or re.search(r"\.(?:log|Rout)(?:\..+)?$", path.name, re.I)
+            or re.search(r"==\d+==|--\d+--|ERROR SUMMARY:", text, re.I)
+        ):
+            target = evidence / "transcripts" / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
         zero_summaries += len(re.findall(r"ERROR SUMMARY:\s*0 errors", text, re.I))
+    _atomic_write(evidence / "diagnostics.json", diagnostics)
+    if diagnostics:
+        name, hit = next(iter(diagnostics.items()))
+        raise ValueError(
+            f"Valgrind diagnostic found in {name!r} at line {hit['line']}: {hit['match']!r}"
+        )
     if zero_summaries == 0:
         raise ValueError("Valgrind check has no clean instrumented transcript")
     return zero_summaries
@@ -290,6 +313,13 @@ def verify_special_check(
 
     check, log = _scan_tree(check_root)
     raw_exit = _validate_native(native, manifest_row, log)
+    outputs = None
+    valgrind_zero_summaries = 0
+    if profile == "valgrind":
+        outputs = _tree_outputs(check, log)
+        valgrind_zero_summaries = _scan_valgrind(
+            outputs, check, Path(output).parent / "valgrind"
+        )
     log_bytes = log.read_bytes()
     try:
         text = log_bytes.decode("utf-8")
@@ -320,7 +350,8 @@ def verify_special_check(
     ):
         raise ValueError("no-documentation profile unexpectedly executed a doc stage")
 
-    outputs = _tree_outputs(check, log)
+    if outputs is None:
+        outputs = _tree_outputs(check, log)
     scan_records = [
         {
             "path": os.fspath(path.relative_to(check)),
@@ -331,7 +362,6 @@ def verify_special_check(
     ]
     if profile in {"clang-asan", "clang-ubsan", "gcc-asan", "gcc-ubsan"}:
         _scan_sanitizers(outputs)
-    valgrind_zero_summaries = _scan_valgrind(outputs) if profile == "valgrind" else 0
 
     donttest_policy = False
     donttest_block_count = None

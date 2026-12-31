@@ -149,7 +149,7 @@ def test_macos_framework_parent_symlink_binds_resolved_r_home(tmp_path, monkeypa
     lexical_r = lexical_home / "bin" / "R"
     manifest_row = row(
         lexical_r,
-        runner="macos-15",
+        runner="macos-latest",
         setup_r_selector="release",
         expected_r_kind="release",
         expected_os="macos",
@@ -181,7 +181,7 @@ def test_macos_framework_parent_symlink_binds_resolved_r_home(tmp_path, monkeypa
     proof = verify_platform_r(
         manifest_row, environment_id="platform-row", r_executable=lexical_r,
         selected_selector="release", setup_r_version="4.6.2",
-        runner_label="macos-15",
+        runner_label="macos-latest",
     )
     assert proof["r_executable"]["path"] == os.fspath(lexical_r)
     assert proof["r_executable"]["resolved_path"] == os.fspath(real_r)
@@ -212,7 +212,7 @@ def test_macos_framework_parent_symlink_binds_resolved_r_home(tmp_path, monkeypa
         verify_platform_r(
             manifest_row, environment_id="platform-row", r_executable=lexical_r,
             selected_selector="release", setup_r_version="4.6.2",
-            runner_label="macos-15",
+            runner_label="macos-latest",
         )
 
 

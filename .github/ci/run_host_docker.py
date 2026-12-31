@@ -81,7 +81,10 @@ def validate_proxy_dockerfile(path: str | os.PathLike[str], kind: str) -> Path:
         f"svn export -r {R_SVN_REVISION} {R_SVN_URL}",
     ]
     if kind == "rlibro":
-        required = ["FROM ghcr.io/r-hub/containers/ubuntu-clang@sha256:b66e5f86ce6f8fa3e6afd497fabfdb3aeac79c74ee3525e8a8814de79aa2bc82", "cmake", "libuv1-dev", "libnode-dev"]
+        required = [
+            "FROM ghcr.io/r-hub/containers/ubuntu-clang@sha256:b66e5f86ce6f8fa3e6afd497fabfdb3aeac79c74ee3525e8a8814de79aa2bc82",
+            "cmake", "libuv1-dev", "libnode-dev", "pandoc --version",
+        ]
     elif kind == "blis":
         required += [
             BLIS_COMMIT,
@@ -305,6 +308,16 @@ def run_check(
     }
     if environment_id == "musl":
         check_environment.update({"LC_ALL": "C.UTF-8", "LANG": "C.UTF-8", "TZ": "Europe/Berlin"})
+    if environment_id == "rlibro":
+        # Docker does not inherit the workflow's single-thread limits.
+        check_environment.update({
+            "OMP_NUM_THREADS": "1",
+            "OPENBLAS_NUM_THREADS": "1",
+            "MKL_NUM_THREADS": "1",
+            "BLIS_NUM_THREADS": "1",
+            "VECLIB_MAXIMUM_THREADS": "1",
+            "RCPP_PARALLEL_NUM_THREADS": "1",
+        })
     command = docker_argv(
         image,
         mounts=mounts,

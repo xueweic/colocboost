@@ -145,6 +145,44 @@ def test_rlibro_requires_readonly_mount_flags_not_superblock_flags():
     assert not _readonly_library_mount("815 803 8:1 /dir /library2 ro - ext4 /dev/vda ro")
 
 
+def test_rlibro_requires_working_pandoc_in_image(tmp_path):
+    recipe = (CI_DIR / "images/rlibro/Dockerfile").read_text()
+    assert "pandoc" in recipe.split("apt-get install", 1)[1].split("&&", 1)[0].split()
+    dockerfile = tmp_path / "Dockerfile"
+    dockerfile.write_text(recipe.replace("pandoc --version", "true"))
+    with pytest.raises(ValueError, match="pandoc"):
+        validate_proxy_dockerfile(dockerfile, "rlibro")
+
+
+def test_rlibro_check_limits_threads_inside_container(tmp_path, monkeypatch):
+    import run_host_docker
+    from subprocess import CompletedProcess
+
+    tarball = tmp_path / "pkg.tar.gz"
+    tarball.write_bytes(b"x")
+    monkeypatch.setattr(run_host_docker, "verify_tarball", lambda *a, **k: {"filename": tarball.name})
+    commands = []
+
+    def fake_run(command, **kwargs):
+        commands.append(command)
+        return CompletedProcess(command, 0)
+
+    monkeypatch.setattr(run_host_docker.subprocess, "run", fake_run)
+    with pytest.raises(ValueError, match="exactly one regular"):
+        run_host_docker.run_check(
+            image="local/colocboost-rlibro-proxy", direct=True, r_binary="R",
+            environment_id="rlibro", environment={"OPENBLAS_NUM_THREADS": "8"},
+            tarball=tarball, metadata=tmp_path / "meta", source_sha="a", event_sha="b",
+            work_dir=tmp_path / "work", result=tmp_path / "result", evidence=tmp_path / "proof",
+        )
+    command, = commands
+    assert command[command.index("CMD") + 1] == "check"
+    env = dict(command[i + 1].split("=", 1) for i, arg in enumerate(command) if arg == "--env")
+    for key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
+                "BLIS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS", "RCPP_PARALLEL_NUM_THREADS"):
+        assert env[key] == "1"
+
+
 def test_remaining_docker_inputs_match_pinned_builds():
     import hashlib
     import yaml
