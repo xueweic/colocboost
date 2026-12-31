@@ -53,7 +53,7 @@ LD <- get_cormat(Ind_5traits$X[[1]])
 
 For analyze a specific one type of data, you can refer to the following 
 tutorials [Individual Level Data Colocalization](https://statfungen.github.io/colocboost/articles/Individual_Level_Colocalization.html) and 
-[Summary Level Data Colocalization](https://statfungen.github.io/colocboost/articles/Summary_Level_Colocalization.html).
+[Summary Level Data Colocalization](https://statfungen.github.io/colocboost/articles/Summary_Statistics_Colocalization.html).
 
 Due to the file size limitation of CRAN release, this is a subset of simulated data. See full dataset in [colocboost paper repo](https://github.com/StatFunGen/colocboost-paper).
 
