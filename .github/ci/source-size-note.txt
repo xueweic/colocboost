@@ -1,4 +1,4 @@
 * checking CRAN incoming feasibility ... NOTE
 Maintainer: ‘Xuewei Cao <xc2270@cumc.columbia.edu>’
 
-Size of tarball: 7626459 bytes
+Size of tarball: {bytes} bytes

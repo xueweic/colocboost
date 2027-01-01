@@ -200,3 +200,21 @@ def test_remaining_docker_inputs_match_pinned_builds():
             assert job["direct"] and job["prepare"]
         else:
             assert job["dockerfile_sha256"] == rows[name]["dockerfile_sha256"]
+
+
+@pytest.mark.parametrize("size,accepted", [(5000000, False), (5000001, True), (8701309, True)])
+def test_docker_and_arm_verify_incoming_size_only(tmp_path, size, accepted):
+    import subprocess
+
+    log = tmp_path / "00check.log"
+    template = (CI_DIR / "source-size-note.txt").read_text(encoding="utf-8")
+    note = template.replace("{bytes}", str(size))
+    for extra, total, ok in [("", size, accepted), ("Unrelated problem\n", size, False),
+                             ("", size + 1, False), ("* checking tests ... WARNING\n", size, False)]:
+        log.write_text(note + extra + "* checking examples ... OK\n* DONE\nStatus: 1 NOTE\n")
+        counts, clean = _check_counts(log, str(total))
+        assert clean is ok
+        if ok:
+            assert counts["notes"] == 1
+        run = subprocess.run([sys.executable, CI_DIR / "check_note.py", log, str(total)])
+        assert (run.returncode == 0) is ok

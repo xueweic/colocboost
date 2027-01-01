@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from artifact_contract import verify_tarball
+from check_note import source_size_note
 from result_contract import finalize, write_provisional
 
 
@@ -169,13 +170,15 @@ def _atomic_json(path: Path, document: Mapping[str, Any]) -> None:
             temporary.unlink(missing_ok=True)
 
 
-def _check_counts(log: Path) -> dict[str, Any]:
+def _check_counts(log: Path, verified_bytes: str = "") -> tuple[dict[str, Any], bool]:
     text = log.read_text(encoding="utf-8", errors="replace")
     lines = text.splitlines()
     errors = sum(bool(re.search(r"(?:^|\s)ERROR(?:$|\s)", line)) for line in lines)
     warnings = sum(bool(re.search(r"(?:^|\s)WARNING(?:$|\s)", line)) for line in lines)
     notes = sum(bool(re.search(r"(?:^|\s)NOTE(?:$|\s)", line)) for line in lines)
     ok = text.endswith("* DONE\nStatus: OK\n") and not any((errors, warnings, notes))
+    if not errors and not warnings and source_size_note(lines, verified_bytes):
+        notes, ok = 1, True  # The heading and the footer describe the same NOTE.
     return {"errors": int(errors), "warnings": int(warnings), "notes": int(notes), "log_path": os.fspath(log)}, ok
 
 
@@ -370,7 +373,9 @@ def run_check(
     logs = list(work.glob("*.Rcheck/00check.log")) + list(input_dir.glob("*.Rcheck/00check.log"))
     if len(logs) != 1 or logs[0].is_symlink() or not logs[0].is_file():
         raise ValueError("Docker check must produce exactly one regular *.Rcheck/00check.log")
-    check, clean = _check_counts(logs[0])
+    check, clean = _check_counts(logs[0], str(verified["size"]) if direct else "")
+    if clean and check["notes"]:
+        Path(result).with_name("00check.log").write_bytes(logs[0].read_bytes())
     proof = {
         "schema_version": 1,
         "environment_id": environment_id,

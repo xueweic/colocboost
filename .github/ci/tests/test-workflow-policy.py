@@ -258,7 +258,7 @@ def test_primary_platform_matrix_is_exact_and_binds_setup_r_identity():
     assert setup_r["uses"] == SETUP_R
     assert setup_r["with"]["install-macos-utils"] == "true"
     assert not any("brew install" in step.get("run", "") for step in job["steps"])
-    assert job["strategy"]["max-parallel"] == "${{ needs.prepare.outputs.retry == 'true' && 2 || 8 }}"
+    assert job["strategy"]["max-parallel"] == "${{ needs.prepare.outputs.retry == 'true' && 2 || 3 }}"
     assert setup_r["continue-on-error"] is True
     assert setup_r["with"]["r-version"] == "${{ matrix.setup_r_selector }}"
     assert setup_r["with"]["use-public-rspm"] is True
@@ -996,7 +996,8 @@ def test_oldrel_size_rerun_is_package_only_and_forwards_verified_size():
     check = step_with_id(platform, "r-binary-check")
     assert "00check.log" in step_with_id(platform, "upload-check")["with"]["path"]
     assert "Copy-Item" in check["run"]
-    for step in (check, step_with_id(jobs["summary-gate"], "aggregate")):
+    for step in (check, step_with_id(jobs["linux-arm64"], "child-check"),
+                 step_with_id(jobs["summary-gate"], "aggregate")):
         assert step["env"]["CRAN_VERIFIED_BYTES"] == "${{ steps.verify-source.outputs.tarball_size }}"
 
 def test_arm_nosuggests_retry_stays_on_verified_oldrel_source():

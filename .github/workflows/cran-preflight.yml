@@ -493,7 +493,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
-      max-parallel: ${{ needs.prepare.outputs.retry == 'true' && 2 || 8 }}
+      # Start with the three Windows jobs so macOS requests arrive gradually.
+      max-parallel: ${{ needs.prepare.outputs.retry == 'true' && 2 || 3 }}
       matrix:
         include: ${{ fromJSON(needs.prepare.outputs.primary_platform) }}
     defaults:
@@ -828,9 +829,7 @@ jobs:
           )
           pixi run --locked python @parseArguments
           $parserExitCode = $LASTEXITCODE
-          if ($env:ENVIRONMENT_ID -like "r-oldrel-*") {
-            Copy-Item -LiteralPath "$env:DIAGNOSTIC_DIR/00check.log" -Destination "$env:RESULT_DIR/package-check/00check.log" -ErrorAction Stop
-          }
+          Copy-Item -LiteralPath "$env:DIAGNOSTIC_DIR/00check.log" -Destination "$env:RESULT_DIR/package-check/00check.log" -ErrorAction Stop
           if ($checkExitCode -ne 0 -or $parserExitCode -ne 0) { exit 1 }
 
       - name: Gate package-check prerequisites
@@ -2337,7 +2336,9 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: cran-preflight-result-package-check-${{ matrix.environment_id }}
-          path: ${{ runner.temp }}/remaining-results/${{ matrix.environment_id }}/result.json
+          path: |
+            ${{ runner.temp }}/remaining-results/${{ matrix.environment_id }}/result.json
+            ${{ runner.temp }}/remaining-results/${{ matrix.environment_id }}/00check.log
           if-no-files-found: error
       - name: Upload BLIS unit result
         id: upload-unit
@@ -2448,6 +2449,7 @@ jobs:
         id: child-check
         continue-on-error: true
         env:
+          CRAN_VERIFIED_BYTES: ${{ steps.verify-source.outputs.tarball_size }}
           IMAGE: ${{ matrix.image }}
           ARCHITECTURE: ${{ matrix.architecture }}
           PLATFORM: ${{ matrix.platform }}
@@ -2486,7 +2488,7 @@ jobs:
           check_status=fail
           mapfile -t check_logs < <(find "$ARM_DIR" -maxdepth 2 -type f -path '*.Rcheck/00check.log' -print)
           if [ "$check_code" -eq 0 ] && [ "${#check_logs[@]}" -eq 1 ] && \
-             python -B -c 'import pathlib, sys; text=pathlib.Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace"); raise SystemExit(0 if text.endswith("* DONE\nStatus: OK\n") else 1)' "${check_logs[0]}"; then
+             python -B .github/ci/check_note.py "${check_logs[0]}" "$CRAN_VERIFIED_BYTES"; then
             check_status=pass
           fi
           printf '%s\n' '{"environment_id":"linux-arm64","architecture":"'"$ARCHITECTURE"'","image":"'"$IMAGE"'","index":"'"$INDEX"'","system_r":"'"$SYSTEM_R"'","source_sha":"'"$SOURCE_SHA"'","event_sha":"'"$EVENT_SHA"'","tarball_sha256":"'"$(cut -d' ' -f1 "$ARM_DIR/tarball.sha256")"'","status":"'"$check_status"'","check_status":"'"$check_status"'","check_exit_code":'"$check_code"',"check_args":["--as-cran","--no-manual","--no-build-vignettes"],"configuration":{"args":["--as-cran","--no-manual","--no-build-vignettes"],"r":"/usr/bin/R"},"tarball":"shared-source","native":{"clean":true}}' > "$ARM_DIR/raw.json"

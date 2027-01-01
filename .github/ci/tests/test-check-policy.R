@@ -449,7 +449,7 @@ test_that("only noSuggests may skip these 17 vignette rebuilds solely for rmarkd
   }
 })
 
-test_that("only the reviewed oldrel incoming size NOTE is allowed", {
+test_that("a verified source size above 5 MB is informational", {
   mac <- "r-oldrel-macos-arm64"
   win <- "r-oldrel-windows-x86-64"
   note <- c("* checking CRAN incoming feasibility ... NOTE",
@@ -470,9 +470,14 @@ test_that("only the reviewed oldrel incoming size NOTE is allowed", {
   expect_identical(ok$document$check$notes, 1L)
   expect_identical(parse(windows, env = win)$status, 0L)
   expect_identical(parse(env = "r-oldrel-macos-x86-64")$status, 0L)
+  for (size in c("5000001", "7626460", "10485760")) {
+    expect_identical(parse(sub("7626459", size, note), bytes = size)$status, 0L)
+  }
+  expect_identical(parse(env = "r-release-macos-arm64")$status, 0L)
   for (case in list(parse(bytes = ""), parse(bytes = "7626460"),
-      parse(sub("7626459", "7626460", note), bytes = "7626460"),
-      parse(env = "r-release-macos-arm64"), parse(env = "nosuggests"), parse(windows),
+      parse(sub("7626459", "5000000", note), bytes = "5000000"),
+      parse(sub("7626459", "4999999", note), bytes = "4999999"),
+      parse(env = "nosuggests"), parse(windows),
       parse(c(note, "Additional problem")), parse(sub("Xuewei", "Other", note)),
       parse(c(note, "* checking installed package size ... NOTE"), "2 NOTEs"),
       parse(c(note, "* checking examples ... WARNING"), "1 WARNING, 1 NOTE"),

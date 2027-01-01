@@ -847,18 +847,20 @@ def test_nosuggests_one_note_requires_matching_raw_log(tmp_path, manifest, case)
         assert_failed_with_complete_table(done, summary)
 
 
-@pytest.mark.parametrize("case", ["arm", "intel", "win", "absent", "size", "more", "other", "unverified", "extra"])
+@pytest.mark.parametrize("case", ["arm", "intel", "win", "absent", "size", "more", "release", "unverified", "extra", "larger", "limit", "over", "smaller"])
 def test_oldrel_incoming_size_requires_exact_log_and_verified_bytes(tmp_path, manifest, monkeypatch, case):
-    monkeypatch.setenv("CRAN_VERIFIED_BYTES", "" if case == "unverified" else "7626459")
+    size = {"larger": "9038127", "limit": "5000000", "over": "5000001",
+            "smaller": "4999999"}.get(case, "7626459")
+    monkeypatch.setenv("CRAN_VERIFIED_BYTES", "" if case == "unverified" else size)
     docs = all_green_documents(manifest)
     env = {"win": "r-oldrel-windows-x86-64", "intel": "r-oldrel-macos-x86-64",
-           "other": "r-release-macos-arm64"}.get(case, "r-oldrel-macos-arm64")
+           "release": "r-release-macos-arm64"}.get(case, "r-oldrel-macos-arm64")
     row = next(r for r in docs if r["environment_id"] == env and r["result_kind"] == "package-check")
     row["check"]["notes"] = 1
     root = tmp_path / "results"
     path = write_documents(root, docs)[docs.index(row)]
     note = ("* checking CRAN incoming feasibility ... NOTE\n"
-            "Maintainer: ‘Xuewei Cao <xc2270@cumc.columbia.edu>’\n\nSize of tarball: 7626459 bytes\n")
+            "Maintainer: ‘Xuewei Cao <xc2270@cumc.columbia.edu>’\n\nSize of tarball: " + size + " bytes\n")
     if case == "win":
         note = note.replace("‘", "'").replace("’", "'").replace("\n", "\r\n")
     if case == "size":
@@ -870,7 +872,7 @@ def test_oldrel_incoming_size_requires_exact_log_and_verified_bytes(tmp_path, ma
     if case != "absent":
         path.with_name("00check.log").write_bytes((note + "* checking tests ... OK\n* DONE\nStatus: 1 NOTE\n").encode())
     done, summary, _ = run_aggregator(tmp_path, manifest, results_root=root)
-    if case in ("arm", "intel", "win"):
-        assert done.returncode == 0 and "7626459 bytes" in summary.read_text(encoding="utf-8")
+    if case in ("arm", "intel", "win", "release", "larger", "over"):
+        assert done.returncode == 0 and f"{size} bytes" in summary.read_text(encoding="utf-8")
     else:
         assert_failed_with_complete_table(done, summary)
