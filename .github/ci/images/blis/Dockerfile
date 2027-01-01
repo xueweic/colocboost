@@ -11,10 +11,35 @@ RUN dnf -y install clang git subversion make gcc gcc-gfortran gcc-c++ tar xz cur
  && cd /opt/blis && git fetch --depth 1 origin e8566eb3e773fb54d11b33e371d13f22d2941e50 \
  && git checkout --detach e8566eb3e773fb54d11b33e371d13f22d2941e50 \
  && CC=clang CXX=clang++ ./configure --enable-threading=no --prefix=/opt/blis-install auto \
- && make -j2 && make install \
- && svn export -r 90483 https://svn.r-project.org/R/trunk /opt/R-src \
- && cd /opt/R-src \
- && LC_ALL=C TZ=GMT svn info -r 90483 https://svn.r-project.org/R/trunk > SVNINFO \
+ && make -j2 && make install
+
+# Use a verified archive of SVN r90483 to avoid thousands of individual requests.
+# On a mirror outage, export the same revision into a fresh directory per attempt.
+RUN set -eu; \
+    archive=/tmp/R-90483.tar.gz; \
+    if curl -fsSL --retry 3 --retry-all-errors --connect-timeout 15 --max-time 180 \
+         https://codeload.github.com/wch/r-source/tar.gz/3d177cb702d6bb7f23da7ed7f47e847dd7f3b3b3 -o "$archive" \
+       && echo "b813fe4e781d349e08bdd910f48b28370a61316fa3db55e83a314d343649ced1  $archive" | sha256sum -c -; then \
+      mkdir /opt/R-src; \
+      tar -xzf "$archive" --strip-components=1 -C /opt/R-src; \
+      printf '%s\n' 'Revision: 90483' 'Last Changed Date: 2026-09-03 21:44:36 +0000 (Thu, 03 Sep 2026)' > /opt/R-src/SVNINFO; \
+    else \
+      for attempt in 1 2 3; do \
+        stage=$(mktemp -d); \
+        if svn export -r 90483 https://svn.r-project.org/R/trunk "$stage/src" --non-interactive --quiet \
+           && (cd "$stage/src" && LC_ALL=C TZ=GMT svn info -r 90483 https://svn.r-project.org/R/trunk --non-interactive > SVNINFO) \
+           && grep -qx 'Revision: 90483' "$stage/src/SVNINFO"; then \
+          mv "$stage/src" /opt/R-src; break; \
+        fi; \
+        if [ "$attempt" -eq 3 ]; then exit 1; fi; \
+        sleep $((attempt * 10)); \
+      done; \
+    fi; \
+    test -x /opt/R-src/configure; \
+    test -s /opt/R-src/SVNINFO; \
+    rm -f "$archive"
+
+RUN cd /opt/R-src \
  && sh tools/fetch-recommended \
  && ./configure --with-blas='-L/opt/blis-install/lib -lblis' --prefix=/opt/R/devel-blis --libdir=/opt/R/devel-blis/lib \
  && make -j2 && mkdir -p /opt/R/devel-blis/lib/R/lib && make install \

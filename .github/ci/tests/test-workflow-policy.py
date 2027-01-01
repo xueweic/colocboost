@@ -258,7 +258,7 @@ def test_primary_platform_matrix_is_exact_and_binds_setup_r_identity():
     assert setup_r["uses"] == SETUP_R
     assert setup_r["with"]["install-macos-utils"] == "true"
     assert not any("brew install" in step.get("run", "") for step in job["steps"])
-    assert job["strategy"]["max-parallel"] == "${{ needs.prepare.outputs.retry == 'true' && 2 || 3 }}"
+    assert job["strategy"]["max-parallel"] == "${{ needs.prepare.outputs.retry == 'true' && 1 || 3 }}"
     assert setup_r["continue-on-error"] is True
     assert setup_r["with"]["r-version"] == "${{ matrix.setup_r_selector }}"
     assert setup_r["with"]["use-public-rspm"] is True
@@ -779,7 +779,7 @@ def test_prepare_builds_one_source_with_local_r45_and_uploads_only_its_contract(
         "EVENT_SHA": "${{ github.sha }}",
         "CHECK_MAIN": step_with_id(prepare, "main-source")["if"],
         "CRAN_MAIN_SHA": "${{ steps.main-source.outputs.commit }}",
-        "OLDREL_SOURCE": "${{ steps.oldrel-source.outcome }}",
+        "RETRY_SOURCE": "${{ steps.retry-source.outcome }}",
     }
     assert 'if [[ "$CHECK_MAIN" == true ]]; then' in source["run"]
     assert 'source_dir="$GITHUB_WORKSPACE"' in source["run"]
@@ -878,16 +878,16 @@ def test_workflow_has_no_write_credentials_or_untrusted_context_in_shell():
     assert lowered.count("actions: read") == 1
     prepare = workflow["jobs"]["prepare"]
     assert prepare["permissions"] == {"contents": "read", "actions": "read"}
-    original = step_with_id(prepare, "oldrel-source")
+    original = step_with_id(prepare, "retry-source")
     assert original["uses"] == DOWNLOAD
     assert original["with"] == {
-        "github-token": "${{ github.token }}", "run-id": "53150083095",
-        "name": "cran-preflight-source", "path": "${{ runner.temp }}/oldrel-original",
+        "github-token": "${{ github.token }}", "run-id": "53173933562",
+        "name": "cran-preflight-source", "path": "${{ runner.temp }}/retry-original",
     }
     assert "steps.select.outputs.retry == 'true'" in original["if"]
-    assert "[oldrel-size]" in original["if"]
+    assert "[failed-only]" in original["if"]
     source = step_with_id(prepare, "prepare-source")["run"]
-    assert 'if [[ "$OLDREL_SOURCE" == success ]]' in source
+    assert 'if [[ "$RETRY_SOURCE" == success ]]' in source
     assert source.index("ci-verify-source") < source.index("sha256sum -c -") < source.index("artifact_contract.py create")
     arm = workflow["jobs"]["linux-arm64-compare"]
     assert "linux-arm64" in arm["needs"]
@@ -957,7 +957,7 @@ def test_retry_is_separate_and_does_not_claim_full_coverage():
     assert "[retry-ci]" in workflow["concurrency"]["group"]
     assert "!contains(github.event.head_commit.message, '[retry-ci]')" in workflow["jobs"]["mkl"]["if"]
     for name, job in workflow["jobs"].items():
-        if name in {"primary-platform", "active-rhub", "linux-arm64", "linux-arm64-compare", "nosuggests"}:
+        if name in {"primary-platform", "active-rhub", "linux-arm64", "linux-arm64-compare", "nosuggests", "remaining-docker"}:
             assert "[retry-ci]" in job["if"]
         elif name not in {"prepare", "mkl"}:
             assert "[retry-ci]" not in job["if"] and "[full-cran]" in job["if"]
@@ -970,8 +970,8 @@ def test_light_retry_targets_m1mac_and_nosuggests_only():
     retry = "contains(github.event.head_commit.message, '[retry-ci]')"
     assert light in step_with_id(jobs["prepare"], "select")["env"]["LIGHT_RETRY"]
     assert retry in jobs["primary-platform"]["if"]
-    oldrel = "contains(github.event.head_commit.message, '[oldrel-size]')"
-    assert f"{retry} && (({light} && !{oldrel})" in jobs["nosuggests"]["if"]
+    failed = "contains(github.event.head_commit.message, '[failed-only]')"
+    assert f"{retry} && {light} && !{failed}" in jobs["nosuggests"]["if"]
     for name in ("active-rhub", "linux-arm64", "linux-arm64-compare"):
         assert f"{retry} && !{light}" in jobs[name]["if"]
 
@@ -989,11 +989,11 @@ def test_valgrind_probes_are_checked_separately_from_package_output():
     assert ids.index("native-check") < ids.index("verify-check-semantics") < ids.index("cli-probe")
     assert ids.index("cli-probe") < ids.index("upload-diagnostics")
 
-def test_oldrel_size_rerun_is_package_only_and_forwards_verified_size():
+def test_retry_preserves_verified_source_size_handling():
     _, workflow = load_workflow()
     jobs = workflow["jobs"]
     for name in ("nosuggests", "active-rhub", "linux-arm64", "linux-arm64-compare"):
-        assert "!contains(github.event.head_commit.message, '[oldrel-size]')" in jobs[name]["if"]
+        assert "!contains(github.event.head_commit.message, '[failed-only]')" in jobs[name]["if"]
     platform = jobs["primary-platform"]
     check = step_with_id(platform, "r-binary-check")
     assert "00check.log" in step_with_id(platform, "upload-check")["with"]["path"]
@@ -1002,13 +1002,17 @@ def test_oldrel_size_rerun_is_package_only_and_forwards_verified_size():
                  step_with_id(jobs["summary-gate"], "aggregate")):
         assert step["env"]["CRAN_VERIFIED_BYTES"] == "${{ steps.verify-source.outputs.tarball_size }}"
 
-def test_arm_nosuggests_retry_stays_on_verified_oldrel_source():
+def test_failed_only_retry_preserves_source_and_only_enables_requested_groups():
     _, workflow = load_workflow()
     jobs = workflow["jobs"]
-    marker = "contains(github.event.head_commit.message, '[arm-nosuggests]')"
-    oldrel = "contains(github.event.head_commit.message, '[oldrel-size]')"
-    assert marker in step_with_id(jobs["prepare"], "select")["env"]["ARM_NOSUGGESTS"]
-    assert f"({oldrel} && {marker})" in jobs["nosuggests"]["if"]
-    assert oldrel in step_with_id(jobs["prepare"], "oldrel-source")["if"]
-    for name in ("active-rhub", "linux-arm64", "linux-arm64-compare"):
-        assert "!" + oldrel in jobs[name]["if"]
+    marker = "contains(github.event.head_commit.message, '[failed-only]')"
+    valgrind = "contains(github.event.head_commit.message, '[retry-valgrind]')"
+    env = step_with_id(jobs["prepare"], "select")["env"]
+    assert marker in env["FAILED_ONLY"] and valgrind in env["RETRY_VALGRIND"]
+    assert marker in step_with_id(jobs["prepare"], "retry-source")["if"]
+    assert "contains(github.event.head_commit.message, '[retry-ci]') && " + marker in jobs["remaining-docker"]["if"]
+    assert f"(!{marker} || {valgrind})" in jobs["active-rhub"]["if"]
+    for name in ("nosuggests", "linux-arm64", "linux-arm64-compare"):
+        assert "!" + marker in jobs[name]["if"]
+    for name in ("primary-linux", "applicability-native", "summary-gate"):
+        assert marker not in jobs[name]["if"]

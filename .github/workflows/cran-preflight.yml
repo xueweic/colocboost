@@ -65,8 +65,8 @@ jobs:
       - name: Select full matrix or targeted CI retry
         id: select
         env:
-          ARM_NOSUGGESTS: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[arm-nosuggests]') }}
-          OLDREL_SIZE_RETRY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[oldrel-size]') }}
+          RETRY_VALGRIND: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[retry-valgrind]') }}
+          FAILED_ONLY: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[failed-only]') }}
           LIGHT_RETRY: ${{ contains(github.event.head_commit.message, '[light]') }}
           RETRY_CI: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[retry-ci]') && !contains(github.event.head_commit.message, '[full-cran]') }}
         run: pixi run --locked python -B .github/ci/select_matrix.py >> "$GITHUB_OUTPUT"
@@ -81,15 +81,15 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Recover the original oldrel source for the size-only retry
-        id: oldrel-source
-        if: ${{ steps.select.outputs.retry == 'true' && contains(github.event.head_commit.message, '[oldrel-size]') }}
+      - name: Reuse the verified source for failed checks
+        id: retry-source
+        if: ${{ steps.select.outputs.retry == 'true' && contains(github.event.head_commit.message, '[failed-only]') }}
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
           github-token: ${{ github.token }}
-          run-id: '53150083095'
+          run-id: '53173933562'
           name: cran-preflight-source
-          path: ${{ runner.temp }}/oldrel-original
+          path: ${{ runner.temp }}/retry-original
 
       - name: Build the source artifact once
         id: prepare-source
@@ -97,7 +97,7 @@ jobs:
           EVENT_SHA: ${{ github.sha }}
           CHECK_MAIN: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]')) }}
           CRAN_MAIN_SHA: ${{ steps.main-source.outputs.commit }}
-          OLDREL_SOURCE: ${{ steps.oldrel-source.outcome }}
+          RETRY_SOURCE: ${{ steps.retry-source.outcome }}
         run: |
           set -euo pipefail
           source_dir="$GITHUB_WORKSPACE"
@@ -107,13 +107,13 @@ jobs:
           fi
           source_output_dir="$RUNNER_TEMP/cran-preflight-source"
           mkdir "$source_output_dir"
-          if [[ "$OLDREL_SOURCE" == success ]]; then
-            original="$RUNNER_TEMP/oldrel-original"
-            source_sha=4cfc1d30911e41e955df3465903dbd47578b41d7
+          if [[ "$RETRY_SOURCE" == success ]]; then
+            original="$RUNNER_TEMP/retry-original"
+            source_sha=08e113e3c65f0cb3482974cef034bb9156bb665e
             name=colocboost_1.0.11.tar.gz
-            digest=620670a0f03a65f7e896b3cc921c89f3781301bee1fd9e5b5cc54244c18a205c
+            digest=7fe7f7a2408127adaaae236725086bc848d64dba577f9db47dc17cbd14f9ea10
             pixi run --locked ci-verify-source "$original" "$source_sha" \
-              3609f6188c32bbedac07be00f3577901e0bad617 "$RUNNER_TEMP/verified-oldrel"
+              5cc0c1d0ecf8a93fdcc816ab52708858ae7d89df "$RUNNER_TEMP/verified-retry"
             cp "$original/$name" "$source_output_dir/$name"
             echo "$digest  $source_output_dir/$name" | sha256sum -c -
             pixi run --locked python -B .github/ci/artifact_contract.py create \
@@ -495,7 +495,7 @@ jobs:
     strategy:
       fail-fast: false
       # Start with the three Windows jobs so macOS requests arrive gradually.
-      max-parallel: ${{ needs.prepare.outputs.retry == 'true' && 2 || 3 }}
+      max-parallel: ${{ needs.prepare.outputs.retry == 'true' && 1 || 3 }}
       matrix:
         include: ${{ fromJSON(needs.prepare.outputs.primary_platform) }}
     defaults:
@@ -1308,7 +1308,7 @@ jobs:
           test "$DIAGNOSTIC_UPLOAD_OUTCOME" = success
 
   nosuggests:
-    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && ((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]'))) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[retry-ci]') && ((contains(github.event.head_commit.message, '[light]') && !contains(github.event.head_commit.message, '[oldrel-size]')) || (contains(github.event.head_commit.message, '[oldrel-size]') && contains(github.event.head_commit.message, '[arm-nosuggests]'))))) && github.repository == 'xueweic/colocboost' }}
+    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && ((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]'))) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[retry-ci]') && contains(github.event.head_commit.message, '[light]') && !contains(github.event.head_commit.message, '[failed-only]'))) && github.repository == 'xueweic/colocboost' }}
     timeout-minutes: 60
     needs: prepare
     runs-on: ubuntu-24.04
@@ -1605,7 +1605,7 @@ jobs:
           test "$DIAGNOSTIC_UPLOAD_OUTCOME" = success
 
   active-rhub:
-    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && ((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]'))) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[retry-ci]') && !contains(github.event.head_commit.message, '[light]') && !contains(github.event.head_commit.message, '[oldrel-size]'))) && github.repository == 'xueweic/colocboost' }}
+    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && ((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]'))) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[retry-ci]') && !contains(github.event.head_commit.message, '[light]') && (!contains(github.event.head_commit.message, '[failed-only]') || contains(github.event.head_commit.message, '[retry-valgrind]')))) && github.repository == 'xueweic/colocboost' }}
     timeout-minutes: ${{ matrix.environment_id == 'valgrind' && 240 || 90 }}
     needs: prepare
     runs-on: ubuntu-24.04
@@ -2075,7 +2075,7 @@ jobs:
           fi
 
   remaining-docker:
-    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]'))) && github.repository == 'xueweic/colocboost' }}
+    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && ((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]'))) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[retry-ci]') && contains(github.event.head_commit.message, '[failed-only]'))) && github.repository == 'xueweic/colocboost' }}
     timeout-minutes: ${{ matrix.dockerfile != '' && 120 || 60 }}
     needs: prepare
     runs-on: ubuntu-24.04
@@ -2384,7 +2384,7 @@ jobs:
           fi
 
   linux-arm64:
-    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && ((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]'))) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[retry-ci]') && !contains(github.event.head_commit.message, '[light]') && !contains(github.event.head_commit.message, '[oldrel-size]'))) && github.repository == 'xueweic/colocboost' }}
+    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && ((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]'))) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[retry-ci]') && !contains(github.event.head_commit.message, '[light]') && !contains(github.event.head_commit.message, '[failed-only]'))) && github.repository == 'xueweic/colocboost' }}
     timeout-minutes: 60
     needs: prepare
     runs-on: ${{ matrix.runner }}
@@ -2520,7 +2520,7 @@ jobs:
           test "$CHILD_OUTCOME" = success
 
   linux-arm64-compare:
-    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && ((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]'))) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[retry-ci]') && !contains(github.event.head_commit.message, '[light]') && !contains(github.event.head_commit.message, '[oldrel-size]'))) && github.repository == 'xueweic/colocboost' }}
+    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && ((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]'))) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[retry-ci]') && !contains(github.event.head_commit.message, '[light]') && !contains(github.event.head_commit.message, '[failed-only]'))) && github.repository == 'xueweic/colocboost' }}
     timeout-minutes: 20
     needs: [prepare, linux-arm64]
     runs-on: ubuntu-24.04

@@ -48,31 +48,22 @@ def test_light_retry_uses_only_the_existing_m1mac_row():
     assert all(json.loads(group) == [] for group in rows.values())
 
 
-def test_size_retry_only_rechecks_three_platform_packages():
+def test_failed_only_uses_original_rows_including_unit_suites():
     ci = Path(__file__).resolve().parents[1]
-    rows = subprocess.check_output(
-        [sys.executable, "-B", ci / "select_matrix.py"],
-        env=dict(os.environ, RETRY_CI="true", OLDREL_SIZE_RETRY="true"), text=True,
-    )
-    groups = dict(line.split("=", 1) for line in rows.splitlines())
-    assert groups.pop("retry") == "true"
-    platform = json.loads(groups.pop("primary_platform"))
-    assert [row["environment_id"] for row in platform] == [
-        "r-oldrel-windows-x86-64", "r-oldrel-macos-arm64", "r-oldrel-macos-x86-64",
-    ]
-    assert all(row["unit_enabled"] is False for row in platform)
-    assert all(json.loads(v) == [] for v in groups.values())
-
-
-def test_arm_nosuggests_retry_only_selects_oldrel_arm_package():
-    ci = Path(__file__).resolve().parents[1]
-    raw = subprocess.check_output(
-        [sys.executable, "-B", ci / "select_matrix.py"],
-        env=dict(os.environ, RETRY_CI="true", OLDREL_SIZE_RETRY="true", ARM_NOSUGGESTS="true"),
-        text=True,
-    )
-    groups = dict(line.split("=", 1) for line in raw.splitlines())
-    assert groups.pop("retry") == "true"
-    rows = json.loads(groups.pop("primary_platform"))
-    assert [(r["environment_id"], r["unit_enabled"]) for r in rows] == [("r-oldrel-macos-arm64", False)]
-    assert all(json.loads(v) == [] for v in groups.values())
+    groups = yaml.safe_load((ci / "runner-matrices.yml").read_text())
+    for valgrind in ("true", "false"):
+        raw = subprocess.check_output(
+            [sys.executable, "-B", ci / "select_matrix.py"],
+            env=dict(os.environ, RETRY_CI="true", FAILED_ONLY="true", RETRY_VALGRIND=valgrind),
+            text=True,
+        )
+        rows = dict(line.split("=", 1) for line in raw.splitlines())
+        assert rows.pop("retry") == "true"
+        expected = {"primary-platform": {"m1mac", "r-release-macos-arm64"},
+                    "remaining-docker": {"blis"},
+                    "active-rhub": {"valgrind"} if valgrind == "true" else set()}
+        for key, original in groups.items():
+            selected = json.loads(rows.pop(key.replace("-", "_")))
+            assert all(row in original for row in selected)
+            assert {row["environment_id"] for row in selected} == expected.get(key, set())
+        assert not rows

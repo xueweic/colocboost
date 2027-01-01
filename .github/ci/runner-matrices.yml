@@ -124,7 +124,7 @@ remaining-docker:
   - environment_id: blis
     image: local/colocboost-blis-proxy
     dockerfile: .github/ci/images/blis/Dockerfile
-    dockerfile_sha256: 94a35ba4bbbd1a5e382ba9dd27c2a12bf56a4ef628e963c4b73a51b3788b7aae
+    dockerfile_sha256: 851a7bdcffb4b1623bde8d8f142df377c41d46f5f77dca798f4b8ec9a9ad63d1
     wrapper: /usr/local/bin/r-check
     r_binary: /opt/R/devel-blis/bin/R
     direct: false

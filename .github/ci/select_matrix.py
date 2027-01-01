@@ -19,22 +19,21 @@ RETRY = {
 }
 
 
-def select(retry, light=False, oldrel=False, arm_nosuggests=False):
+def select(retry, light=False, failed_only=False, valgrind=False):
     matrices = yaml.safe_load(Path(__file__).with_name("runner-matrices.yml").read_text())
     if set(matrices) != set(RETRY):
         raise ValueError("inconsistent runner groups")
     targets = RETRY
-    if arm_nosuggests and not oldrel:
-        raise ValueError("the ARM + noSuggests retry requires the verified oldrel source")
-    if oldrel:
+    if valgrind and not failed_only:
+        raise ValueError("valgrind override requires a failed-only retry")
+    if failed_only:
         if not retry or light:
-            raise ValueError("oldrel size retry must run separately")
+            raise ValueError("failed-only retry must run separately")
         targets = {name: set() for name in RETRY}
-        targets["primary-platform"] = {
-            "r-oldrel-windows-x86-64", "r-oldrel-macos-arm64", "r-oldrel-macos-x86-64",
-        }
-        if arm_nosuggests:
-            targets["primary-platform"] = {"r-oldrel-macos-arm64"}
+        targets["primary-platform"] = {"r-release-macos-arm64", "m1mac"}
+        targets["remaining-docker"] = {"blis"}
+        if valgrind:
+            targets["active-rhub"] = {"valgrind"}
     elif retry and light:
         # noSuggests is a standalone job, outside the matrix.
         targets = {name: set() for name in RETRY}
@@ -43,10 +42,7 @@ def select(retry, light=False, oldrel=False, arm_nosuggests=False):
         if retry:
             key = "architecture" if group == "linux-arm64" else "environment_id"
             rows = [row for row in rows if row[key] in targets[group]]
-            if oldrel and group == "primary-platform":
-                # Only package-check failed. R CMD check still runs installed tests.
-                rows = [dict(row, unit_enabled=False) for row in rows]
-            elif group == "primary-platform":
+            if group == "primary-platform":
                 # Interleave native Intel and ARM runners to avoid queuing all ARM jobs at once.
                 order = ["r-release-macos-x86-64", "r-release-macos-arm64",
                          "r-oldrel-macos-x86-64", "r-oldrel-macos-arm64", "m1mac"]
@@ -63,7 +59,7 @@ if __name__ == "__main__":
     print(f"retry={retry}")
     for key, matrix in select(
         retry == "true", os.environ.get("LIGHT_RETRY") == "true",
-        os.environ.get("OLDREL_SIZE_RETRY") == "true",
-        os.environ.get("ARM_NOSUGGESTS") == "true",
+        os.environ.get("FAILED_ONLY") == "true",
+        os.environ.get("RETRY_VALGRIND") == "true",
     ):
         print(f"{key}={json.dumps(matrix, separators=(',', ':'))}")
