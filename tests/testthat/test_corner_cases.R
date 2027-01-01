@@ -196,12 +196,15 @@ test_that("colocboost handles different sample sizes", {
   rownames(Y2) <- paste0("sample", 1:length(Y2))
   Y <- list(Y1, Y2)
   
-  # Skip test if function fails in unexpected ways
-  # (This test may require more complex setup than we can do here) 
-  # skip("Requires specialized setup for different sample sizes")
-  # Can handle on Apr 17, 2025 (News)
-  # Run colocboost - should only warning
-  expect_warning(colocboost(X = X, Y = Y))
+  # Check sample matching independently of model convergence.
+  matched <- process_individual_data(
+    X = list(X), Y = Y, dict_YX = c(1L, 1L), target_variants = colnames(X),
+    intercept = FALSE, standardize = FALSE
+  )$result
+  for (i in seq_along(Y)) {
+    expect_equal(matched[[i]]$N, nrow(Y[[i]]))
+    expect_equal(matched[[i]]$X, X[rownames(Y[[i]]), , drop = FALSE])
+  }
 })
 
 test_that("equal-width individual X panels align by variant ID, not position", {
