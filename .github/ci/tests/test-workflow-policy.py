@@ -404,7 +404,7 @@ def test_all_actions_are_immutable_allowlisted_and_checkout_is_safe():
         if job is workflow["jobs"]["prepare"]:
             package = checkout_steps.pop(1)
             assert package["id"] == "main-source"
-            assert package["if"] == "${{ github.event_name == 'workflow_dispatch' }}"
+            assert package["if"] == "${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]')) }}"
             assert package["with"] == {
                 "ref": "refs/heads/main", "path": ".cran-main",
                 "fetch-depth": 1, "persist-credentials": False,
@@ -777,9 +777,11 @@ def test_prepare_builds_one_source_with_local_r45_and_uploads_only_its_contract(
     source = step_with_id(prepare, "prepare-source")
     assert source["env"] == {
         "EVENT_SHA": "${{ github.sha }}",
+        "CHECK_MAIN": step_with_id(prepare, "main-source")["if"],
         "CRAN_MAIN_SHA": "${{ steps.main-source.outputs.commit }}",
         "OLDREL_SOURCE": "${{ steps.oldrel-source.outcome }}",
     }
+    assert 'if [[ "$CHECK_MAIN" == true ]]; then' in source["run"]
     assert 'source_dir="$GITHUB_WORKSPACE"' in source["run"]
     assert 'source_dir="$GITHUB_WORKSPACE/.cran-main"' in source["run"]
     assert '"$source_dir"' in source["run"] and '${CRAN_MAIN_SHA:?' in source["run"]

@@ -1,5 +1,5 @@
 name: CRAN-like preflight
-run-name: ${{ contains(github.event.head_commit.message, '[retry-ci]') && 'Targeted CI retry' || 'CRAN-like preflight' }} · ${{ github.event_name == 'workflow_dispatch' && 'main' || github.ref_name }}
+run-name: ${{ contains(github.event.head_commit.message, '[retry-ci]') && 'Targeted CI retry' || 'CRAN-like preflight' }} · ${{ (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]'))) && 'main' || github.ref_name }}
 
 "on":
   push:
@@ -71,9 +71,9 @@ jobs:
           RETRY_CI: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[retry-ci]') && !contains(github.event.head_commit.message, '[full-cran]') }}
         run: pixi run --locked python -B .github/ci/select_matrix.py >> "$GITHUB_OUTPUT"
 
-      - name: Pin the fork's main for manual checks
+      - name: Pin the fork's main for full checks
         id: main-source
-        if: ${{ github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]')) }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: refs/heads/main
@@ -95,12 +95,13 @@ jobs:
         id: prepare-source
         env:
           EVENT_SHA: ${{ github.sha }}
+          CHECK_MAIN: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]')) }}
           CRAN_MAIN_SHA: ${{ steps.main-source.outputs.commit }}
           OLDREL_SOURCE: ${{ steps.oldrel-source.outcome }}
         run: |
           set -euo pipefail
           source_dir="$GITHUB_WORKSPACE"
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+          if [[ "$CHECK_MAIN" == true ]]; then
             source_dir="$GITHUB_WORKSPACE/.cran-main"
             echo "Checking $GITHUB_REPOSITORY@${CRAN_MAIN_SHA:?missing main commit} (main)" >> "$GITHUB_STEP_SUMMARY"
           fi
