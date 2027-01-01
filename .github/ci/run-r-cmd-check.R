@@ -422,9 +422,25 @@ rule_matches <- if (length(allowed_notes) == 0L) {
 }
 notes_allowed <- all(note_matches == 1L) && all(rule_matches == 1L)
 
+# The noSuggests wrapper deliberately excludes rmarkdown. Match the complete
+# recorded rebuild NOTE, including all 17 filenames and every dependency line.
+rmarkdown_only <- FALSE
+if (identical(cli[["environment-id"]], "nosuggests") &&
+    length(allowed_notes) == 0L && length(note_chunks) == 1L &&
+    identical(note_chunks[[1L]]$check, "checking re-building of vignette outputs")) {
+  reference <- file.path(dirname(policy_path), "nosuggests-rmarkdown-note.txt")
+  expected <- tryCatch(read_log_lines(reference), error = identity)
+  if (inherits(expected, "error")) fail_infrastructure(conditionMessage(expected))
+  observed <- paste0("* ", note_chunks[[1L]]$check, " ... NOTE\n", note_chunks[[1L]]$output)
+  rmarkdown_only <- identical(charToRaw(observed), charToRaw(paste(expected, collapse = "\n")))
+}
+
 package_pass <- parsed$counts[["errors"]] == 0L &&
-  parsed$counts[["warnings"]] == 0L && notes_allowed &&
+  parsed$counts[["warnings"]] == 0L && (notes_allowed || rmarkdown_only) &&
   cli[["check-exit-code"]] == 0L
+if (package_pass && rmarkdown_only) {
+  message("noSuggests retained 1 NOTE: 17 vignette rebuilds skipped only for missing rmarkdown.")
+}
 document <- list(
   schema_version = 1L,
   result_kind = "package-check",

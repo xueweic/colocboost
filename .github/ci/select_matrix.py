@@ -19,20 +19,25 @@ RETRY = {
 }
 
 
-def select(retry):
+def select(retry, light=False):
     matrices = yaml.safe_load(Path(__file__).with_name("runner-matrices.yml").read_text())
     if set(matrices) != set(RETRY):
         raise ValueError("inconsistent runner groups")
+    targets = RETRY
+    if retry and light:
+        # noSuggests is a standalone job, outside the matrix.
+        targets = {name: set() for name in RETRY}
+        targets["primary-platform"] = {"m1mac"}
     for group, rows in matrices.items():
         if retry:
             key = "architecture" if group == "linux-arm64" else "environment_id"
-            rows = [row for row in rows if row[key] in RETRY[group]]
+            rows = [row for row in rows if row[key] in targets[group]]
             if group == "primary-platform":
                 # Interleave native Intel and ARM runners to avoid queuing all ARM jobs at once.
                 order = ["r-release-macos-x86-64", "r-release-macos-arm64",
                          "r-oldrel-macos-x86-64", "r-oldrel-macos-arm64", "m1mac"]
                 rows.sort(key=lambda row: order.index(row[key]))
-            if len(rows) != len(RETRY[group]) or {row[key] for row in rows} != RETRY[group]:
+            if len(rows) != len(targets[group]) or {row[key] for row in rows} != targets[group]:
                 raise ValueError(f"incomplete retry inventory in {group}")
         yield group.replace("-", "_"), rows
 
@@ -42,5 +47,5 @@ if __name__ == "__main__":
     if retry not in ("true", "false"):
         raise ValueError("expected a boolean retry selector")
     print(f"retry={retry}")
-    for key, matrix in select(retry == "true"):
+    for key, matrix in select(retry == "true", os.environ.get("LIGHT_RETRY") == "true"):
         print(f"{key}={json.dumps(matrix, separators=(',', ':'))}")

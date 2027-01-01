@@ -337,7 +337,7 @@ def test_green_status_cannot_hide_blocking_counts(
     assert expected_text.lower() in text.lower()
 
 
-def test_current_empty_note_policy_requires_zero_notes(tmp_path, manifest):
+def test_unrecognized_note_still_fails(tmp_path, manifest):
     documents = all_green_documents(manifest)
     target = next(x for x in documents if x["result_kind"] == "package-check")
     target["check"]["notes"] = 1
@@ -815,3 +815,33 @@ def test_unit_adapter_rejects_duplicate_json_keys(tmp_path):
     validate_result(result)
     assert completed.returncode != 0
     assert result["result_kind"] == "infrastructure"
+
+
+@pytest.mark.parametrize("case", ["exact", "absent", "other-env", "changed", "extra", "two", "warning", "error", "failed"])
+def test_nosuggests_one_note_requires_matching_raw_log(tmp_path, manifest, case):
+    docs = all_green_documents(manifest)
+    env = "mkl" if case == "other-env" else "nosuggests"
+    row = next(r for r in docs if r["environment_id"] == env and r["result_kind"] == "package-check")
+    row["check"]["notes"] = 2 if case == "two" else 1
+    if case in ("warning", "error"):
+        row["check"][case + "s"] = 1
+    if case == "failed":
+        row["status"] = "fail"
+    results = tmp_path / "results"
+    path = write_documents(results, docs)[docs.index(row)]
+    note = (CI_DIR / "nosuggests-rmarkdown-note.txt").read_text(encoding="utf-8")
+    assert note.count("  'rmarkdown'\n") == 17
+    if case == "changed":
+        note = note.replace("'rmarkdown'", "'rmarkdown', 'MASS'", 1)
+    if case == "extra":
+        note += "* checking installed package size ... NOTE\n"
+    if case != "absent":
+        path.with_name("00check.log").write_text("* checking tests ... OK\n" + note +
+                                                "* DONE\nStatus: 1 NOTE\n", encoding="utf-8")
+    done, summary, _ = run_aggregator(tmp_path, manifest, results_root=results)
+    if case == "exact":
+        assert done.returncode == 0, done.stdout + done.stderr
+        text = summary.read_text(encoding="utf-8")
+        assert "notes=1" in text and "rmarkdown" in text and "60/60" in text
+    else:
+        assert_failed_with_complete_table(done, summary)

@@ -261,6 +261,30 @@ def test_primary_platform_matrix_is_exact_and_binds_setup_r_identity():
     assert "ci-platform-r" not in identity["run"]
 
 
+def test_m1mac_checks_gettext_before_matrix_source_install_only():
+    _, workflow = load_workflow()
+    job = workflow["jobs"]["primary-platform"]
+    step = step_with_id(job, "prepare-check-dependencies")
+    before, helper = step["run"].split("$arguments = @(", 1)
+    assert before.startswith('if ($env:ENVIRONMENT_ID -eq "m1mac") {')
+    assert before.rstrip().endswith("}")
+    assert "$PSNativeCommandUseErrorActionPreference = $true" in before
+    assert 'Join-Path (brew --prefix) "opt/gettext"' in before
+    assert 'Test-Path "$gettext/include/libintl.h"' in before
+    assert 'Test-Path "$gettext/lib/libintl.a"' in before
+    assert 'brew fetch --force-bottle gettext' in before
+    assert 'brew --cache --force-bottle gettext' in before
+    assert 'Join-Path $env:RUNNER_TEMP "gettext"' in before
+    assert "$env:CPATH =" in before and "$env:LIBRARY_PATH =" in before
+    assert "#include <libintl.h>" in before and "dgettext(" in before
+    assert "clang -arch arm64" in before and "-lintl" in before
+    assert before.index("clang -arch arm64") < before.index("& $probe")
+    assert "GITHUB_ENV" not in step["run"]
+    assert "--helper=prepare-full-dependencies" in helper
+    assert "pixi run --locked python @arguments" in helper
+    assert all("gettext" not in s.get("run", "") for s in job["steps"] if s is not step)
+
+
 def test_primary_platform_children_are_cross_platform_and_fail_closed():
     _, workflow = load_workflow()
     job = workflow["jobs"]["primary-platform"]
@@ -631,6 +655,10 @@ def test_nosuggests_proves_runtime_policy_installed_tests_and_native_log():
     assert "ci-native-check" in native["run"]
     assert "ci-package-result" in native["run"]
     assert "testthat.Rout" in text
+    assert 'cp "$DIAGNOSTIC_DIR/00check.log" "$RESULT_DIR/package-check/00check.log"' in native["run"]
+    upload = step_with_id(job, "upload-check")["with"]["path"].splitlines()
+    assert upload == ["${{ runner.temp }}/nosuggests-results/package-check/" + name
+                      for name in ("result.json", "00check.log")]
     assert "devtools" not in job["env"]
 
 
@@ -890,10 +918,22 @@ def test_retry_is_separate_and_does_not_claim_full_coverage():
     assert "[retry-ci]" in workflow["concurrency"]["group"]
     assert "!contains(github.event.head_commit.message, '[retry-ci]')" in workflow["jobs"]["mkl"]["if"]
     for name, job in workflow["jobs"].items():
-        if name in {"primary-platform", "active-rhub", "linux-arm64-compare"}:
+        if name in {"primary-platform", "active-rhub", "linux-arm64-compare", "nosuggests"}:
             assert "[retry-ci]" in job["if"]
         elif name not in {"prepare", "mkl"}:
             assert "[retry-ci]" not in job["if"] and "[full-cran]" in job["if"]
+
+
+def test_light_retry_targets_m1mac_and_nosuggests_only():
+    _, workflow = load_workflow()
+    jobs = workflow["jobs"]
+    light = "contains(github.event.head_commit.message, '[light]')"
+    retry = "contains(github.event.head_commit.message, '[retry-ci]')"
+    assert light in step_with_id(jobs["prepare"], "select")["env"]["LIGHT_RETRY"]
+    assert retry in jobs["primary-platform"]["if"]
+    assert f"{retry} && {light}" in jobs["nosuggests"]["if"]
+    for name in ("active-rhub", "linux-arm64-compare"):
+        assert f"{retry} && !{light}" in jobs[name]["if"]
 
 
 def test_valgrind_probes_are_checked_separately_from_package_output():

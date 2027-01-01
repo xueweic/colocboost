@@ -31,3 +31,18 @@ def test_workflow_selects_original_rows_and_preserves_full_inventory():
             assert len(chosen) == size and all(row in original for row in chosen)
             if retry == "false":
                 assert chosen == original
+
+
+def test_light_retry_uses_only_the_existing_m1mac_row():
+    ci = Path(__file__).resolve().parents[1]
+    output = subprocess.check_output(
+        [sys.executable, "-B", ci / "select_matrix.py"],
+        env=dict(os.environ, RETRY_CI="true", LIGHT_RETRY="true"), text=True,
+    )
+    rows = dict(line.split("=", 1) for line in output.splitlines())
+    assert rows.pop("retry") == "true"
+    platforms = yaml.safe_load((ci / "runner-matrices.yml").read_text())["primary-platform"]
+    assert json.loads(rows.pop("primary_platform")) == [
+        next(row for row in platforms if row["environment_id"] == "m1mac")
+    ]
+    assert all(json.loads(group) == [] for group in rows.values())

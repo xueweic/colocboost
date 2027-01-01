@@ -175,9 +175,31 @@ def _installed_skip_count(
     )
 
 
+def _nosuggests_rebuild_note(result_path: Path) -> bool:
+    """Recheck the uploaded log rather than accepting a nonzero NOTE count alone."""
+    log = result_path.with_name("00check.log")
+    if log.is_symlink() or not log.is_file():
+        return False
+    try:
+        lines = log.read_text(encoding="utf-8").splitlines()
+        reference = Path(__file__).with_name("nosuggests-rmarkdown-note.txt")
+        expected = reference.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError):
+        return False
+    issues = [i for i, line in enumerate(lines)
+              if line.startswith("*") and line.endswith((" NOTE", " WARNING", " ERROR"))]
+    if len(issues) != 1 or lines[-2:] != ["* DONE", "Status: 1 NOTE"]:
+        return False
+    start = issues[0]
+    end = start + len(expected)
+    return (end < len(lines) and lines[end].startswith("* ")
+            and lines[start:end] == expected)
+
+
 def _semantic_errors(
     expected: ExpectedResult,
     document: Mapping[str, Any],
+    result_path: Path,
     arguments,
     policy: Mapping[str, Any] | None,
 ) -> list[str]:
@@ -199,10 +221,11 @@ def _semantic_errors(
                 errors.append(f"errors={check['errors']}, expected 0")
             if check["warnings"] != 0:
                 errors.append(f"warnings={check['warnings']}, expected 0")
-            # The committed policy is deliberately empty. A future reviewed
-            # allowance must update this aggregation contract as well.
-            if check["notes"] != 0:
-                errors.append(f"notes={check['notes']}, committed policy expects 0")
+            if check["notes"] != 0 and not (
+                expected.environment_id == "nosuggests" and check["notes"] == 1
+                and _nosuggests_rebuild_note(result_path)
+            ):
+                errors.append(f"notes={check['notes']}, expected 0 or exact noSuggests rmarkdown NOTE")
     elif expected.result_kind == "applicability":
         if document["status"] != "not-applicable":
             errors.append(
@@ -298,6 +321,9 @@ def _render_summary(
     for expected, document, errors in row_results:
         observed = "missing" if document is None else str(document.get("status", "invalid"))
         details = _details(document)
+        if (not errors and expected.key == ("package-check", "nosuggests")
+                and document["check"]["notes"] == 1):
+            details += " (17 vignette rebuilds skipped only for missing rmarkdown)"
         if errors:
             details = f"FAIL: {'; '.join(errors)}; {details}"
         lines.append(
@@ -373,7 +399,7 @@ def main(argv: list[str]) -> int:
                 errors.append(artifact.error)
             elif artifact.document is not None:
                 errors.extend(
-                    _semantic_errors(expected, artifact.document, arguments, policy)
+                    _semantic_errors(expected, artifact.document, artifact.path, arguments, policy)
                 )
         row_results.append((expected, document, errors))
 

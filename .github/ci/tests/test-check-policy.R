@@ -73,7 +73,8 @@ run_parser <- function(
   check_exit_code = 0L,
   extra_args = character(),
   line_ending = "\n",
-  trailing_newline = TRUE
+  trailing_newline = TRUE,
+  environment_id = "fixture-env"
 ) {
   log <- tempfile(fileext = ".log")
   output <- tempfile(fileext = ".json")
@@ -88,7 +89,7 @@ run_parser <- function(
     "--reported-log-path=colocboost.Rcheck/00check.log",
     paste0("--policy=", policy),
     paste0("--output=", output),
-    "--environment-id=fixture-env",
+    paste0("--environment-id=", environment_id),
     paste0("--source-sha=", source_sha),
     paste0("--event-sha=", event_sha),
     paste0("--tarball-sha256=", tarball_sha256),
@@ -411,4 +412,39 @@ test_that("a nonzero check process exit fails even when the footer is OK", {
 test_that("malformed CLI writes infrastructure JSON when identity is recoverable", {
   result <- run_parser(make_log(clean_chunks), extra_args = "--unknown=value")
   expect_infrastructure_failure(result)
+})
+
+test_that("only noSuggests may skip these 17 vignette rebuilds solely for rmarkdown", {
+  note <- readLines(file.path(root, ".github", "ci", "nosuggests-rmarkdown-note.txt"),
+                    encoding = "UTF-8")
+  expect_length(note, 35L)
+  expect_identical(note[[1L]], "* checking re-building of vignette outputs ... NOTE")
+  expect_true(all(note[seq(3L, 35L, 2L)] == "  'rmarkdown'"))
+  parse <- function(lines = note, footer = "1 NOTE", env = "nosuggests", code = 0L) {
+    run_parser(make_log(c(clean_chunks, lines), footer),
+               policy = file.path(root, ".github", "ci", "check-policy.yml"),
+               environment_id = env, check_exit_code = code)
+  }
+  ok <- parse()
+  expect_identical(ok$status, 0L)
+  expect_identical(ok$document$check$notes, 1L)
+  expect_contract_valid(ok$path)
+  expect_identical(parse("* checking re-building of vignette outputs ... OK", "OK")$status, 0L)
+  failures <- list(
+    other_env = parse(env = "mkl"),
+    other_check = parse(c("* checking examples ... NOTE", note[-1L])),
+    other_dep = parse(sub("rmarkdown", "knitr", note)),
+    mixed = parse(replace(note, 3L, "  'rmarkdown', 'ashr'")),
+    fewer = parse(note[-c(2L, 3L)]),
+    duplicate = parse(replace(note, 2L, note[[4L]])),
+    extra_text = parse(c(note, "another issue")),
+    extra_note = parse(c(note, "* checking installed package size ... NOTE"), "2 NOTEs"),
+    warning = parse(c(note, "* checking examples ... WARNING"), "1 WARNING, 1 NOTE"),
+    error = parse(c(note, "* checking examples ... ERROR"), "1 ERROR, 1 NOTE"),
+    nonzero_exit = parse(code = 1L)
+  )
+  for (name in names(failures)) {
+    expect_identical(failures[[name]]$status, 1L, info = name)
+    expect_identical(failures[[name]]$document$status, "fail", info = name)
+  }
 })

@@ -1,0 +1,35 @@
+* checking re-building of vignette outputs ... NOTE
+Note: skipping ‘Advanced_Colocalization_Scenarios.Rmd’ due to unavailable dependencies:
+  'rmarkdown'
+Note: skipping ‘Ambiguous_Colocalization.Rmd’ due to unavailable dependencies:
+  'rmarkdown'
+Note: skipping ‘announcements.Rmd’ due to unavailable dependencies:
+  'rmarkdown'
+Note: skipping ‘ColocBoost_Update.Rmd’ due to unavailable dependencies:
+  'rmarkdown'
+Note: skipping ‘ColocBoost_Wrapper_Pipeline.Rmd’ due to unavailable dependencies:
+  'rmarkdown'
+Note: skipping ‘Conceptual_Multi_Trait_Colocalization.Rmd’ due to unavailable dependencies:
+  'rmarkdown'
+Note: skipping ‘Disease_Prioritized_Colocalization.Rmd’ due to unavailable dependencies:
+  'rmarkdown'
+Note: skipping ‘FineBoost_Special_Case.Rmd’ due to unavailable dependencies:
+  'rmarkdown'
+Note: skipping ‘Individual_Level_Colocalization.Rmd’ due to unavailable dependencies:
+  'rmarkdown'
+Note: skipping ‘Input_Data_Format.Rmd’ due to unavailable dependencies:
+  'rmarkdown'
+Note: skipping ‘installation.Rmd’ due to unavailable dependencies:
+  'rmarkdown'
+Note: skipping ‘Interpret_ColocBoost_Output.Rmd’ due to unavailable dependencies:
+  'rmarkdown'
+Note: skipping ‘LD_Free_Colocalization.Rmd’ due to unavailable dependencies:
+  'rmarkdown'
+Note: skipping ‘Pairwise_Colocalization.Rmd’ due to unavailable dependencies:
+  'rmarkdown'
+Note: skipping ‘Partial_Overlap_Variants.Rmd’ due to unavailable dependencies:
+  'rmarkdown'
+Note: skipping ‘Summary_Statistics_Colocalization.Rmd’ due to unavailable dependencies:
+  'rmarkdown'
+Note: skipping ‘Visualization_ColocBoost_Output.Rmd’ due to unavailable dependencies:
+  'rmarkdown'

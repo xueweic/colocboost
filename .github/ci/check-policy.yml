@@ -4,6 +4,7 @@ unit_tests:
   allowed_skips: []
 
 r_cmd_check:
+  # No global exceptions. Only noSuggests compares the exact nosuggests-rmarkdown-note.txt log block.
   allowed_notes: []
 
 numerical_backends:
