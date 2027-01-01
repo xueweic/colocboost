@@ -42,6 +42,16 @@ def step_with_id(job, step_id):
     return matches[0]
 
 
+def test_blis_unit_upload_matches_summary_filename():
+    _, workflow = load_workflow()
+    job = workflow["jobs"]["remaining-docker"]
+    unit = step_with_id(job, "upload-unit")["with"]["path"]
+    assert unit.endswith("/result.json")
+    assert unit != step_with_id(job, "upload-check")["with"]["path"]
+    for step in ("adapt-unit", "finalize-unit"):
+        assert step_with_id(job, step)["env"]["RESULT"] == unit
+
+
 def steps_using(job, action):
     return [step for step in job["steps"] if step.get("uses") == action]
 

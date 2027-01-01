@@ -2109,7 +2109,7 @@ jobs:
           DIAGNOSTIC_DIR: ${{ runner.temp }}/remaining-diagnostics/${{ matrix.environment_id }}
         run: |
           set -euo pipefail
-          mkdir -p "$SOURCE_DIR" "$SOURCE_TREE" "$WORK_DIR" "$LIBRARY_DIR" "$RESULT_DIR" "$DIAGNOSTIC_DIR"
+          mkdir -p "$SOURCE_DIR" "$SOURCE_TREE" "$WORK_DIR" "$LIBRARY_DIR" "$RESULT_DIR/unit" "$DIAGNOSTIC_DIR"
       - name: Download source contract
         id: download-source
         continue-on-error: true
@@ -2270,7 +2270,7 @@ jobs:
         continue-on-error: true
         env:
           DIAGNOSTIC: ${{ runner.temp }}/remaining-diagnostics/${{ matrix.environment_id }}/unit.json
-          RESULT: ${{ runner.temp }}/remaining-results/${{ matrix.environment_id }}/unit.json
+          RESULT: ${{ runner.temp }}/remaining-results/${{ matrix.environment_id }}/unit/result.json
           ENVIRONMENT_ID: ${{ matrix.environment_id }}
           SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
           EVENT_SHA: ${{ needs.prepare.outputs.event_sha }}
@@ -2320,7 +2320,7 @@ jobs:
         if: ${{ always() && matrix.unit_enabled }}
         continue-on-error: true
         env:
-          RESULT: ${{ runner.temp }}/remaining-results/${{ matrix.environment_id }}/unit.json
+          RESULT: ${{ runner.temp }}/remaining-results/${{ matrix.environment_id }}/unit/result.json
           SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
           EVENT_SHA: ${{ needs.prepare.outputs.event_sha }}
           TARBALL_SHA256: ${{ needs.prepare.outputs.tarball_sha256 }}
@@ -2346,7 +2346,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: cran-preflight-result-unit-${{ matrix.environment_id }}
-          path: ${{ runner.temp }}/remaining-results/${{ matrix.environment_id }}/unit.json
+          path: ${{ runner.temp }}/remaining-results/${{ matrix.environment_id }}/unit/result.json
           if-no-files-found: error
       - name: Upload Docker diagnostics
         id: upload-diagnostics
