@@ -35,7 +35,8 @@ colocboost_workhorse <- function(cb_data,
                                  LD_free = FALSE,
                                  dynamic_learning_rate = TRUE,
                                  focal_outcome_idx = NULL,
-                                 outcome_names = NULL) {
+                                 outcome_names = NULL,
+                                 output_level = 3) {
   if (!inherits(cb_data, "colocboost")) {
     stop("Input must be from the colocboost function!")
   }
@@ -114,6 +115,9 @@ colocboost_workhorse <- function(cb_data,
     # single effect with or without LD matrix
     message("Running ColocBoost with assumption of one causal per outcome per region!")
     cb_obj <- colocboost_one_causal(cb_model, cb_model_para, cb_data)
+    if (output_level %in% c(1, 2)) {
+      for (i in seq_along(cb_obj$cb_model)) cb_obj$cb_model[[i]]$ld_jk <- NULL
+    }
     cb_obj$cb_model_para$coveraged <- "one_causal"
   } else {
     # - add more iterations for more outcomes
@@ -200,6 +204,7 @@ colocboost_workhorse <- function(cb_data,
             ttmp <- boost_check_stop(cb_model, cb_model_para, pos_stop, stop_no_coverage)
             cb_model_para <- ttmp$cb_model_para
             cb_model <- ttmp$cb_model
+            ttmp <- NULL
             # - if there is some outcomes need stop
             if (!is.null(cb_model_para$true_stop)) {
               ####### ---------------------------------------------
@@ -236,6 +241,9 @@ colocboost_workhorse <- function(cb_data,
     }
 
     cb_model_para$num_updates <- m
+    if (output_level %in% c(1, 2)) {
+      for (i in seq_along(cb_model)) cb_model[[i]]$ld_jk <- NULL
+    }
     for (i in 1:length(cb_model)) {
       cb_model[[i]]$obj_path <- as.numeric(unlist(cb_model[[i]]$obj_path[-1]))
       cb_model[[i]]$obj_single <- as.numeric(unlist(cb_model[[i]]$obj_single[-1]))

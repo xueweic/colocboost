@@ -890,7 +890,8 @@ get_model_info <- function(cb_obj, outcome_names = NULL) {
 #' Get formatted additional information in ColocBoost output when \code{output_level!=1}
 #' @noRd
 #' @keywords cb_reorganization
-get_full_output <- function(cb_obj, past_out = NULL, variables = NULL, cb_output = NULL, weaker_ucos = FALSE) {
+get_full_output <- function(cb_obj, past_out = NULL, variables = NULL, cb_output = NULL, weaker_ucos = FALSE,
+                            diagnostics = TRUE) {
   cb_model <- cb_obj$cb_model
   cb_model_para <- cb_obj$cb_model_para
   cb_model_para$ucos_reference <- NULL
@@ -903,8 +904,8 @@ get_full_output <- function(cb_obj, past_out = NULL, variables = NULL, cb_output
   }
 
   ## - reorder all output
-  # - cb_model
-  tmp <- lapply(cb_model, function(cb) {
+  # Only diagnostic output needs the reordered model, including the full weight paths.
+  if (diagnostics) cb_model <- lapply(cb_model, function(cb) {
     cb$beta <- cb$beta[ordered]
     cb$weights_path <- cb$weights_path[, ordered]
     cb$change_loglike <- cb$change_loglike[ordered]
@@ -917,7 +918,6 @@ get_full_output <- function(cb_obj, past_out = NULL, variables = NULL, cb_output
     cb$multi_correction_univariate <- as.numeric(cb$multi_correction_univariate[ordered])
     return(cb)
   })
-  cb_model <- tmp
 
   # - sets
   if (!is.null(past_out)) {

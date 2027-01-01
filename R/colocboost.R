@@ -330,7 +330,8 @@ colocboost <- function(X = NULL, Y = NULL, # individual data
     LD_free = LD_free,
     dynamic_learning_rate = dynamic_learning_rate,
     focal_outcome_idx = focal_outcome_idx,
-    outcome_names = outcome_names
+    outcome_names = outcome_names,
+    output_level = output_level
   )
 
   # --- post-processing of the colocboost updates

@@ -10,6 +10,11 @@
   used <- if (is.null(used)) 0L else used
   capacity <- attr(cb_model_para, "update_history_capacity")
   required <- used + 1L
+  history <- attr(cb_model_para, "update_history")
+  if (is.null(history)) {
+    history <- new.env(parent = emptyenv())
+    attr(cb_model_para, "update_history") <- history
+  }
 
   if (is.null(capacity) || capacity < required) {
     new_capacity <- max(128L, required, if (is.null(capacity)) 0L else capacity * 2L)
@@ -21,20 +26,24 @@
 
     if (used > 0L) {
       used_idx <- seq_len(used)
-      update_status_new[, used_idx] <- cb_model_para$update_status[, used_idx, drop = FALSE]
-      real_update_jk_new[used_idx, ] <- cb_model_para$real_update_jk[used_idx, , drop = FALSE]
-      jk_new[used_idx, ] <- cb_model_para$jk[used_idx, , drop = FALSE]
+      update_status_new[, used_idx] <- history$status[, used_idx, drop = FALSE]
+      real_update_jk_new[used_idx, ] <- history$real[used_idx, , drop = FALSE]
+      jk_new[used_idx, ] <- history$jk[used_idx, , drop = FALSE]
     }
-
-    cb_model_para$update_status <- update_status_new
-    cb_model_para$real_update_jk <- real_update_jk_new
-    cb_model_para$jk <- jk_new
-    attr(cb_model_para, "update_history_capacity") <- new_capacity
+  } else {
+    # Release the environment's references before subassignment (copy-on-modify).
+    update_status_new <- history$status
+    real_update_jk_new <- history$real
+    jk_new <- history$jk
+    history$status <- history$real <- history$jk <- NULL
   }
-
-  cb_model_para$update_status[, required] <- update_status
-  cb_model_para$real_update_jk[required, ] <- real_update_jk
-  cb_model_para$jk[required, ] <- update_jk
+  update_status_new[, required] <- update_status
+  real_update_jk_new[required, ] <- real_update_jk
+  jk_new[required, ] <- update_jk
+  history$status <- update_status_new
+  history$real <- real_update_jk_new
+  history$jk <- jk_new
+  attr(cb_model_para, "update_history_capacity") <- ncol(update_status_new)
   attr(cb_model_para, "update_history_n") <- required
   cb_model_para
 }
@@ -51,11 +60,14 @@
     cb_model_para$jk <- c()
   } else {
     used_idx <- seq_len(used)
-    cb_model_para$update_status <- cb_model_para$update_status[, used_idx, drop = FALSE]
-    cb_model_para$real_update_jk <- cb_model_para$real_update_jk[used_idx, , drop = FALSE]
-    cb_model_para$jk <- cb_model_para$jk[used_idx, , drop = FALSE]
+    history <- attr(cb_model_para, "update_history")
+    cb_model_para$update_status <- history$status[, used_idx, drop = FALSE]
+    cb_model_para$real_update_jk <- history$real[used_idx, , drop = FALSE]
+    cb_model_para$jk <- history$jk[used_idx, , drop = FALSE]
   }
 
+  attr(cb_model_para, "peak_cache") <- NULL
+  attr(cb_model_para, "update_history") <- NULL
   attr(cb_model_para, "update_history_n") <- NULL
   attr(cb_model_para, "update_history_capacity") <- NULL
   cb_model_para
@@ -83,6 +95,41 @@ colocboost_check_update_jk <- function(cb_model, cb_model_para, cb_data) {
 }
 
 
+
+.cb_peaks <- function(correlations, active, changed, cache) {
+  # Store references to the previous correlations, not a second P x L matrix.
+  remove <- which(!cache$active %in% active | cache$active %in% changed)
+  add <- which(!active %in% cache$active | active %in% changed)
+  if (length(remove) + length(add) >= length(active) || cache$age >= 1000L) {
+    scores <- rowSums(abs(do.call(cbind, correlations)))
+    peaks <- vapply(correlations, function(x) which.max(abs(x)), 0L, USE.NAMES = FALSE)
+    age <- 0L
+    error <- length(active) * .Machine$double.eps * max(scores)
+    jk <- which.max(scores)
+  } else {
+    scores <- cache$scores
+    peaks <- cache$peaks[match(active, cache$active)]
+    for (i in remove) scores <- scores - abs(cache$correlations[[i]])
+    for (i in add) {
+      x <- abs(correlations[[i]])
+      scores <- scores + x
+      peaks[i] <- which.max(x)
+    }
+    age <- cache$age + 1L
+    # Subtractions precede additions. Bound roundoff using the two endpoint maxima.
+    top <- max(scores)
+    error <- cache$error + (length(remove) + length(add)) * .Machine$double.eps *
+      max(top, max(cache$scores))
+    close <- which(top - scores <= 1e-8 * top + 4 * error)
+    jk <- close[1L]
+    if (length(close) > 1L) {
+      exact <- rowSums(abs(do.call(cbind, lapply(correlations, function(x) x[close]))))
+      jk <- close[which.max(exact)]
+    }
+  }
+  list(jk = jk, peaks = peaks, scores = scores, active = active, correlations = correlations,
+       age = age, error = error)
+}
 
 #' @importFrom stats median
 boost_check_update_jk_nofocal <- function(cb_model, cb_model_para, cb_data) {
@@ -118,12 +165,12 @@ boost_check_update_jk_nofocal <- function(cb_model, cb_model_para, cb_data) {
     X_dict <- cb_data$dict[pos.update]
 
     # -- define jk and jk_each
-    cor_vals_each <- do.call(cbind, lapply(model_update, function(cc) cc$correlation))
-    abs_cor_vals_each <- abs(cor_vals_each)
-    abs_cor_vals <- rowSums(abs_cor_vals_each)
-
-    jk <- which.max(abs_cor_vals)
-    jk_each <- sapply(1:ncol(abs_cor_vals_each), function(j) which.max(abs_cor_vals_each[, j]))
+    peaks <- .cb_peaks(lapply(model_update, function(cc) cc$correlation), pos.update,
+                       which(cb_model_para$update_temp$update_status != 0),
+                       attr(cb_model_para, "peak_cache"))
+    attr(cb_model_para, "peak_cache") <- peaks
+    jk <- peaks$jk
+    jk_each <- peaks$peaks
     update_jk[c(1, pos.update + 1)] <- c(jk, jk_each)
 
     
@@ -192,7 +239,7 @@ boost_check_update_jk_nofocal <- function(cb_model, cb_model_para, cb_data) {
         true_update <- as.numeric(unlist(cate[[which.max(max_change)]]))
         update_status[pos.update[true_update]] <- 1
         # - re-define jk_star
-        abs_cor_vals_redefine <- rowSums(abs_cor_vals_each[, true_update, drop = FALSE])
+        abs_cor_vals_redefine <- rowSums(abs(do.call(cbind, peaks$correlations[true_update])))
         jk_redefine <- which.max(abs_cor_vals_redefine == max(abs_cor_vals_redefine))
         jk_redefine <- ifelse(length(jk_redefine) == 1, jk_redefine, sample(jk_redefine, 1))
         real_update_jk[pos.update[true_update]] <- jk_redefine
@@ -271,7 +318,7 @@ boost_check_update_jk_nofocal <- function(cb_model, cb_model_para, cb_data) {
           true_update <- pos_not[pos_not_coloc[as.numeric(unlist(cate[[which.max(max_change)]]))]]
           update_status[pos.update[true_update]] <- 1
           # - re-define jk_star
-          abs_cor_vals_redefine <- rowSums(abs_cor_vals_each[, true_update, drop = FALSE])
+          abs_cor_vals_redefine <- rowSums(abs(do.call(cbind, peaks$correlations[true_update])))
           jk_redefine <- which(abs_cor_vals_redefine == max(abs_cor_vals_redefine))
           jk_redefine <- ifelse(length(jk_redefine) == 1, jk_redefine, sample(jk_redefine, 1))
           real_update_jk[pos.update[true_update]] <- jk_redefine

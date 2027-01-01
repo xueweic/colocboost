@@ -60,7 +60,8 @@ colocboost_assemble <- function(cb_obj,
     )
     # - save model and all coloc and single information for diagnostic
     if (output_level != 1) {
-      tmp <- get_full_output(cb_obj = cb_obj, past_out = NULL, variables = data_info$variables)
+      tmp <- get_full_output(cb_obj = cb_obj, past_out = NULL, variables = data_info$variables,
+                             diagnostics = output_level != 2)
       if (output_level == 2) {
         cb_output <- c(cb_output, list("ucos_details" = tmp$ucos_detials))
         cb_output <- cb_output[c("cos_summary", "vcp", "cos_details", "data_info", "model_info", "ucos_details")]
@@ -115,8 +116,9 @@ colocboost_assemble <- function(cb_obj,
     ucos_each <- list()
     change_obj_each <- purity_each <- vector(mode = "list", length = L)
     avWeight_ucos_each <- ucos_outcome <- c()
+    single_update <- colSums(update) == 1
     for (i in 1:L) {
-      pos.each.single <- which((colSums(update) == 1) * (update[i, ] == 1) + (update[i, ] == -1) == 1)
+      pos.each.single <- which(single_update * (update[i, ] == 1) + (update[i, ] == -1) == 1)
       if (length(pos.each.single) >= 1) {
         cb_obj_single <- list(
           "cb_data" = list(),
@@ -239,7 +241,7 @@ colocboost_assemble <- function(cb_obj,
     if (output_level != 1) {
       tmp <- get_full_output(
         cb_obj = cb_obj, past_out = past_out, variables = data_info$variables,
-        cb_output = cb_output
+        cb_output = cb_output, diagnostics = output_level != 2
       )
       if (output_level == 2) {
         cb_output <- c(cb_output, list("ucos_details" = tmp$ucos_details))
