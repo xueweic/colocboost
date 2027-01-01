@@ -17,6 +17,7 @@
 ^cran-comments\.md$
 ^LICENSE\.md$
 ^README\.md$
+^R/README\.md$
 ^docs$
 ^_pkgdown\.yml$
 ^CRAN-SUBMISSION$

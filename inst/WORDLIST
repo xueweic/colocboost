@@ -8,6 +8,7 @@ SuSiE           # Sum of Single Effects regression model
 
 # Statistical and Genetic Terms
 bim             # PLINK BIM variant information file
+Bonferroni      # Multiple testing correction
 combinatorial   # Describing combinations in a hypothesis space
 combinatorially # Growing according to combinations
 eQTL            # Expression Quantitative Trait Loci
@@ -50,6 +51,7 @@ KK              # Kushal K. Dey
 Mazumder        # Rahul Mazumder
 Najar           # Cristian F. B. Najar
 CFB             # Cristian F. B. Najar
+CFBA            # Author initials in the ColocBoost citation
 YI              # Yang I. Li
 et              # and more
 al              # and more

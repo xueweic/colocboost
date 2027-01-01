@@ -18,6 +18,7 @@ vignette: >
 
 - `v1.0.11` Updated [LD-free colocalization](https://statfungen.github.io/colocboost/articles/LD_Free_Colocalization.html) for summary statistics.
   - Improved how ColocBoost groups traits with shared signals and reports trait-specific signals when no LD reference is available.
+  - Improved computational efficiency and reduced memory usage for large-scale multi-trait colocalization analyses.
   - Fixed minor issues with variant alignment, reference panel matching, and plotting.
 - `v1.0.10` [**Important**] Major enhancements to conceptual interpretation and computational scalability.
   - Expanded the event-based framework for multi-trait colocalization, supported by new tutorials and practical guidance for interpreting CoS, VCP, and NPC.

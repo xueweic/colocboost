@@ -16,7 +16,7 @@ Description: A multi-task learning approach to variable selection regression wit
   based on frequentist statistical inference. It provides statistical evidence to identify which subsets of predictors have non-zero 
   effects on which subsets of response variables, motivated and designed for colocalization analysis across genome-wide association studies (GWAS)
   and quantitative trait loci (QTL) studies.
-  The ColocBoost model is described in Cao et. al. (2025) <doi:10.1101/2025.04.17.25326042>.
+  The ColocBoost model is described in Cao et al. (2025) <doi:10.1101/2025.04.17.25326042>.
 Encoding: UTF-8
 LazyDataCompression: xz
 LazyData: true
