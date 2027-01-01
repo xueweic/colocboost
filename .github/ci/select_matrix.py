@@ -10,13 +10,12 @@ import yaml
 RETRY = {
     "primary-linux": set(),
     "primary-platform": {
-        "r-devel-windows-x86-64", "r-release-windows-x86-64", "r-oldrel-windows-x86-64",
         "r-release-macos-arm64", "r-oldrel-macos-arm64", "m1mac",
         "r-release-macos-x86-64", "r-oldrel-macos-x86-64",
     },
-    "remaining-docker": {"rlibro"},
+    "remaining-docker": set(),
     "active-rhub": {"valgrind"},
-    "linux-arm64": {"arm64"},
+    "linux-arm64": set(),
 }
 
 
@@ -29,9 +28,10 @@ def select(retry):
             key = "architecture" if group == "linux-arm64" else "environment_id"
             rows = [row for row in rows if row[key] in RETRY[group]]
             if group == "primary-platform":
-                for row in rows:
-                    if "-windows-" in row[key]:
-                        row["unit_enabled"] = False  # Passed in run 52990411859.
+                # Interleave native Intel and ARM runners to avoid queuing all ARM jobs at once.
+                order = ["r-release-macos-x86-64", "r-release-macos-arm64",
+                         "r-oldrel-macos-x86-64", "r-oldrel-macos-arm64", "m1mac"]
+                rows.sort(key=lambda row: order.index(row[key]))
             if len(rows) != len(RETRY[group]) or {row[key] for row in rows} != RETRY[group]:
                 raise ValueError(f"incomplete retry inventory in {group}")
         yield group.replace("-", "_"), rows

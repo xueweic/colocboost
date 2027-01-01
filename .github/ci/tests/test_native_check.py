@@ -199,3 +199,12 @@ def test_native_check_disables_only_user_startup_files(tmp_path):
     assert captured["R_ENVIRON_USER"] == os.devnull
     assert captured["R_PROFILE"] is None
     assert captured["R_ENVIRON"] is None
+
+
+@pytest.mark.parametrize("profile, expected", [("valgrind", "1"), ("mkl", None)])
+def test_only_valgrind_disables_cli_progress_thread(tmp_path, monkeypatch, profile, expected):
+    monkeypatch.delenv("CLI_NO_THREAD", raising=False)
+    code, *_, evidence = invoke(tmp_path, environment_id=profile)
+    assert code == 0
+    assert json.loads(evidence.read_text())["environment"].get("CLI_NO_THREAD") == expected
+    assert "CLI_NO_THREAD" not in os.environ

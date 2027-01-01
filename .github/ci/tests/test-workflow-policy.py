@@ -11,8 +11,8 @@ CHECKOUT = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
 SETUP_PIXI = "prefix-dev/setup-pixi@d3f436a425481402e6a95a1d1fc10331c708cd9e"
 UPLOAD = "actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a"
 DOWNLOAD = "actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131"
-SETUP_R = "r-lib/actions/setup-r@465b7d8e732ca3921382b1674c59bada9cbf3399"
-SETUP_PANDOC = SETUP_R.replace("/setup-r@", "/setup-pandoc@")
+SETUP_R = "r-lib/actions/setup-r@c8f08bbf55ff133d4f0303f94278e553ff6a2986"
+SETUP_PANDOC = "r-lib/actions/setup-pandoc@465b7d8e732ca3921382b1674c59bada9cbf3399"
 ALLOWED_ACTIONS = {SETUP_PANDOC, CHECKOUT, SETUP_PIXI, SETUP_R, UPLOAD, DOWNLOAD}
 MKL_IMAGE = "ghcr.io/r-hub/containers/mkl@sha256:d84847130b3ae0b9b0402208ee17360ab527df1c448c44ba045b44524b17620a"
 NOSUGGESTS_IMAGE = "ghcr.io/r-hub/containers/nosuggests@sha256:588bd73470d657d0d2560a90e5fe036d191a89fde394b2c67c6423b71d7a12df"
@@ -246,6 +246,9 @@ def test_primary_platform_matrix_is_exact_and_binds_setup_r_identity():
     assert job["defaults"] == {"run": {"shell": "pwsh"}}
     setup_r = step_with_id(job, "setup-r")
     assert setup_r["uses"] == SETUP_R
+    assert setup_r["with"]["install-macos-utils"] == "true"
+    assert not any("brew install" in step.get("run", "") for step in job["steps"])
+    assert job["strategy"]["max-parallel"] == "${{ needs.prepare.outputs.retry == 'true' && 2 || 8 }}"
     assert setup_r["continue-on-error"] is True
     assert setup_r["with"]["r-version"] == "${{ matrix.setup_r_selector }}"
     assert setup_r["with"]["use-public-rspm"] is True
@@ -804,15 +807,23 @@ def test_summary_publication_and_explicit_outcome_gate_run_after_failures():
 def test_workflow_has_no_write_credentials_or_untrusted_context_in_shell():
     text, workflow = load_workflow()
     lowered = text.lower()
-    assert lowered.count("github.token") == 2
-    for name, artifact in (("prepare", "cran-preflight-source"),
-                           ("linux-arm64-compare", "cran-preflight-linux-arm64-raw-amd64")):
+    assert lowered.count("github.token") == 3
+    for name, artifact, run in (
+        ("prepare", "cran-preflight-source", "52990411859"),
+        ("linux-arm64-compare", "cran-preflight-linux-arm64-raw-amd64", "52990411859"),
+        ("linux-arm64-compare", "cran-preflight-linux-arm64-raw-arm64", "53025989177"),
+    ):
         job = workflow["jobs"][name]
         assert job["permissions"] == {"contents": "read", "actions": "read"}
-        prior, = [s for s in job["steps"] if "github-token" in s.get("with", {})]
+        prior, = [s for s in job["steps"] if "github-token" in s.get("with", {})
+                  and s["with"]["name"] == artifact]
+        if name == "linux-arm64-compare":
+            assert prior["with"]["path"] == "${{ runner.temp }}/linux-arm64-raw/" + artifact
+            assert "retry != 'true'" in step_with_id(job, "download-raw")["if"]
+            assert "--archived-arm64" in step_with_id(job, "compare")["run"]
         assert prior["uses"] == DOWNLOAD
         assert prior["with"]["github-token"] == "${{ github.token }}"
-        assert prior["with"]["run-id"] == "52990411859"
+        assert prior["with"]["run-id"] == run
         assert prior["with"]["name"] == artifact
         assert "retry == 'true'" in prior["if"]
 
@@ -879,7 +890,21 @@ def test_retry_is_separate_and_does_not_claim_full_coverage():
     assert "[retry-ci]" in workflow["concurrency"]["group"]
     assert "!contains(github.event.head_commit.message, '[retry-ci]')" in workflow["jobs"]["mkl"]["if"]
     for name, job in workflow["jobs"].items():
-        if name in {"primary-platform", "remaining-docker", "active-rhub", "nosuggests", "linux-arm64", "linux-arm64-compare"}:
+        if name in {"primary-platform", "active-rhub", "linux-arm64-compare"}:
             assert "[retry-ci]" in job["if"]
         elif name not in {"prepare", "mkl"}:
             assert "[retry-ci]" not in job["if"] and "[full-cran]" in job["if"]
+
+
+def test_valgrind_probes_are_checked_separately_from_package_output():
+    _, workflow = load_workflow()
+    job = workflow["jobs"]["active-rhub"]
+    probe = step_with_id(job, "cli-probe")
+    assert probe["if"] == "${{ matrix.environment_id == 'valgrind' }}"
+    assert "valgrind_cli_probe.py" in probe["run"]
+    assert '"$CHECK_LIBRARY"' in probe["run"]
+    assert '"$DIAGNOSTIC_DIR/cli-probe"' in probe["run"]
+    assert probe.get("continue-on-error") is not True
+    ids = [s.get("id") for s in job["steps"]]
+    assert ids.index("native-check") < ids.index("verify-check-semantics") < ids.index("cli-probe")
+    assert ids.index("cli-probe") < ids.index("upload-diagnostics")

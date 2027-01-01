@@ -98,6 +98,11 @@ def run_native_check(
     selected_environment["R_PROFILE_USER"] = os.devnull
     selected_environment["R_ENVIRON_USER"] = os.devnull
 
+    if manifest_row.get("id") == "valgrind":
+        # Disable cli's background progress timer only in the instrumented child.
+        # The separate knitr-only control also runs with the default timer.
+        selected_environment["CLI_NO_THREAD"] = "1"
+
     input_dir = work / "input"
     input_dir.mkdir()
     copied_tarball = input_dir / Path(tarball).name

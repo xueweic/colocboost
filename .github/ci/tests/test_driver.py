@@ -630,6 +630,7 @@ def test_environment_evidence_is_whitelisted_and_records_executable_identity(
     monkeypatch.setenv("FC", "flang")
     monkeypatch.setenv("LANG", "C.UTF-8")
     monkeypatch.setenv("LC_ALL", "C")
+    monkeypatch.setenv("CLI_NO_THREAD", "1")
     monkeypatch.delenv("LC_CTYPE", raising=False)
     monkeypatch.delenv("F77", raising=False)
     monkeypatch.delenv("LIBPATH", raising=False)
@@ -646,6 +647,7 @@ def test_environment_evidence_is_whitelisted_and_records_executable_identity(
         "R_LIBS_SITE": "/approved/site/library",
         "R_PROFILE_USER": None,
         "R_ENVIRON_USER": None,
+        "CLI_NO_THREAD": "1",
         "LD_LIBRARY_PATH": "/approved/lib",
         "DYLD_LIBRARY_PATH": "/approved/dyld",
         "LIBPATH": None,

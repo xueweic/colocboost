@@ -425,3 +425,16 @@ def test_fails_closed_on_exit_tree_or_identity_ambiguity(tmp_path, kind):
     if kind != "nonzero":
         completed = subprocess.run(completed.args, check=False, capture_output=True, text=True)
     assert completed.returncode != 0
+
+
+def test_valgrind_cli_positive_control_never_accepted_in_package(tmp_path):
+    transcript = ("==7== 352 bytes in 1 blocks are possibly lost in loss record 1 of 1\n"
+                  "==7==    by 0x10: pthread_create\n==7==    by 0x11: cli__start_thread\n"
+                  "==7==      possibly lost: 352 bytes in 1 blocks\n"
+                  "==7== ERROR SUMMARY: 1 errors from 1 contexts\n")
+    completed, *_ = invoke(
+        tmp_path, environment_id="valgrind", profile="valgrind", log=clean_log(),
+        files={"test.Rmd.log": transcript, "tests/testthat.Rout": "==8== ERROR SUMMARY: 0 errors from 0 contexts\n"},
+    )
+    assert completed.returncode == 2
+    assert "Valgrind diagnostic found" in completed.stderr
