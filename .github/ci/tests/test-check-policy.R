@@ -448,3 +448,36 @@ test_that("only noSuggests may skip these 17 vignette rebuilds solely for rmarkd
     expect_identical(failures[[name]]$document$status, "fail", info = name)
   }
 })
+
+test_that("only the reviewed oldrel incoming size NOTE is allowed", {
+  mac <- "r-oldrel-macos-arm64"
+  win <- "r-oldrel-windows-x86-64"
+  note <- c("* checking CRAN incoming feasibility ... NOTE",
+            "Maintainer: \u2018Xuewei Cao <xc2270@cumc.columbia.edu>\u2019", "",
+            "Size of tarball: 7626459 bytes")
+  windows <- chartr("\u2018\u2019", "''", note)
+  parse <- function(lines = note, footer = "1 NOTE", env = mac, code = 0L, bytes = "7626459") {
+    old <- Sys.getenv("CRAN_VERIFIED_BYTES", unset = NA_character_)
+    on.exit(if (is.na(old)) Sys.unsetenv("CRAN_VERIFIED_BYTES") else Sys.setenv(CRAN_VERIFIED_BYTES = old))
+    Sys.setenv(CRAN_VERIFIED_BYTES = bytes)
+    run_parser(make_log(c(lines, clean_chunks), footer),
+               policy = file.path(root, ".github", "ci", "check-policy.yml"),
+               environment_id = env, check_exit_code = code,
+               line_ending = if (env == win) "\r\n" else "\n")
+  }
+  ok <- parse()
+  expect_identical(ok$status, 0L)
+  expect_identical(ok$document$check$notes, 1L)
+  expect_identical(parse(windows, env = win)$status, 0L)
+  expect_identical(parse(env = "r-oldrel-macos-x86-64")$status, 0L)
+  for (case in list(parse(bytes = ""), parse(bytes = "7626460"),
+      parse(sub("7626459", "7626460", note), bytes = "7626460"),
+      parse(env = "r-release-macos-arm64"), parse(env = "nosuggests"), parse(windows),
+      parse(c(note, "Additional problem")), parse(sub("Xuewei", "Other", note)),
+      parse(c(note, "* checking installed package size ... NOTE"), "2 NOTEs"),
+      parse(c(note, "* checking examples ... WARNING"), "1 WARNING, 1 NOTE"),
+      parse(c(note, "* checking examples ... ERROR"), "1 ERROR, 1 NOTE"), parse(code = 1L))) {
+    expect_identical(case$status, 1L)
+    expect_identical(case$document$status, "fail")
+  }
+})

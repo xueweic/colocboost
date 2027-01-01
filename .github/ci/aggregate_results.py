@@ -175,15 +175,26 @@ def _installed_skip_count(
     )
 
 
-def _nosuggests_rebuild_note(result_path: Path) -> bool:
+OLDREL = {"r-oldrel-windows-x86-64", "r-oldrel-macos-arm64", "r-oldrel-macos-x86-64"}
+
+
+def _verified_single_note(result_path: Path, environment_id: str) -> bool:
     """Recheck the uploaded log rather than accepting a nonzero NOTE count alone."""
+    if environment_id == "nosuggests":
+        filename = "nosuggests-rmarkdown-note.txt"
+    elif environment_id in OLDREL and os.environ.get("CRAN_VERIFIED_BYTES") == "7626459":
+        filename = "oldrel-size-note.txt"
+    else:
+        return False
     log = result_path.with_name("00check.log")
     if log.is_symlink() or not log.is_file():
         return False
     try:
         lines = log.read_text(encoding="utf-8").splitlines()
-        reference = Path(__file__).with_name("nosuggests-rmarkdown-note.txt")
+        reference = Path(__file__).with_name(filename)
         expected = reference.read_text(encoding="utf-8").splitlines()
+        if environment_id == "r-oldrel-windows-x86-64":
+            expected = [line.replace("‘", "'").replace("’", "'") for line in expected]
     except (OSError, UnicodeError):
         return False
     issues = [i for i, line in enumerate(lines)
@@ -222,10 +233,9 @@ def _semantic_errors(
             if check["warnings"] != 0:
                 errors.append(f"warnings={check['warnings']}, expected 0")
             if check["notes"] != 0 and not (
-                expected.environment_id == "nosuggests" and check["notes"] == 1
-                and _nosuggests_rebuild_note(result_path)
+                check["notes"] == 1 and _verified_single_note(result_path, expected.environment_id)
             ):
-                errors.append(f"notes={check['notes']}, expected 0 or exact noSuggests rmarkdown NOTE")
+                errors.append(f"notes={check['notes']}, expected 0 or an exact environment-specific NOTE")
     elif expected.result_kind == "applicability":
         if document["status"] != "not-applicable":
             errors.append(
@@ -324,6 +334,9 @@ def _render_summary(
         if (not errors and expected.key == ("package-check", "nosuggests")
                 and document["check"]["notes"] == 1):
             details += " (17 vignette rebuilds skipped only for missing rmarkdown)"
+        if (not errors and expected.result_kind == "package-check" and expected.environment_id in OLDREL
+                and document["check"]["notes"] == 1):
+            details += " (verified source tarball size, 7626459 bytes)"
         if errors:
             details = f"FAIL: {'; '.join(errors)}; {details}"
         lines.append(

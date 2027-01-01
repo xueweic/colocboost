@@ -46,3 +46,19 @@ def test_light_retry_uses_only_the_existing_m1mac_row():
         next(row for row in platforms if row["environment_id"] == "m1mac")
     ]
     assert all(json.loads(group) == [] for group in rows.values())
+
+
+def test_size_retry_only_rechecks_three_platform_packages():
+    ci = Path(__file__).resolve().parents[1]
+    rows = subprocess.check_output(
+        [sys.executable, "-B", ci / "select_matrix.py"],
+        env=dict(os.environ, RETRY_CI="true", OLDREL_SIZE_RETRY="true"), text=True,
+    )
+    groups = dict(line.split("=", 1) for line in rows.splitlines())
+    assert groups.pop("retry") == "true"
+    platform = json.loads(groups.pop("primary_platform"))
+    assert [row["environment_id"] for row in platform] == [
+        "r-oldrel-windows-x86-64", "r-oldrel-macos-arm64", "r-oldrel-macos-x86-64",
+    ]
+    assert all(row["unit_enabled"] is False for row in platform)
+    assert all(json.loads(v) == [] for v in groups.values())

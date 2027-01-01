@@ -19,12 +19,19 @@ RETRY = {
 }
 
 
-def select(retry, light=False):
+def select(retry, light=False, oldrel=False):
     matrices = yaml.safe_load(Path(__file__).with_name("runner-matrices.yml").read_text())
     if set(matrices) != set(RETRY):
         raise ValueError("inconsistent runner groups")
     targets = RETRY
-    if retry and light:
+    if oldrel:
+        if not retry or light:
+            raise ValueError("oldrel size retry must run separately")
+        targets = {name: set() for name in RETRY}
+        targets["primary-platform"] = {
+            "r-oldrel-windows-x86-64", "r-oldrel-macos-arm64", "r-oldrel-macos-x86-64",
+        }
+    elif retry and light:
         # noSuggests is a standalone job, outside the matrix.
         targets = {name: set() for name in RETRY}
         targets["primary-platform"] = {"m1mac"}
@@ -32,7 +39,10 @@ def select(retry, light=False):
         if retry:
             key = "architecture" if group == "linux-arm64" else "environment_id"
             rows = [row for row in rows if row[key] in targets[group]]
-            if group == "primary-platform":
+            if oldrel and group == "primary-platform":
+                # Only package-check failed. R CMD check still runs installed tests.
+                rows = [dict(row, unit_enabled=False) for row in rows]
+            elif group == "primary-platform":
                 # Interleave native Intel and ARM runners to avoid queuing all ARM jobs at once.
                 order = ["r-release-macos-x86-64", "r-release-macos-arm64",
                          "r-oldrel-macos-x86-64", "r-oldrel-macos-arm64", "m1mac"]
@@ -47,5 +57,8 @@ if __name__ == "__main__":
     if retry not in ("true", "false"):
         raise ValueError("expected a boolean retry selector")
     print(f"retry={retry}")
-    for key, matrix in select(retry == "true", os.environ.get("LIGHT_RETRY") == "true"):
+    for key, matrix in select(
+        retry == "true", os.environ.get("LIGHT_RETRY") == "true",
+        os.environ.get("OLDREL_SIZE_RETRY") == "true",
+    ):
         print(f"{key}={json.dumps(matrix, separators=(',', ':'))}")

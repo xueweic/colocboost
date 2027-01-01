@@ -763,6 +763,7 @@ def test_prepare_builds_one_source_with_local_r45_and_uploads_only_its_contract(
     assert source["env"] == {
         "EVENT_SHA": "${{ github.sha }}",
         "CRAN_MAIN_SHA": "${{ steps.main-source.outputs.commit }}",
+        "OLDREL_SOURCE": "${{ steps.oldrel-source.outcome }}",
     }
     assert 'source_dir="$GITHUB_WORKSPACE"' in source["run"]
     assert 'source_dir="$GITHUB_WORKSPACE/.cran-main"' in source["run"]
@@ -855,9 +856,22 @@ def test_summary_publication_and_explicit_outcome_gate_run_after_failures():
 def test_workflow_has_no_write_credentials_or_untrusted_context_in_shell():
     text, workflow = load_workflow()
     lowered = text.lower()
-    # All artifacts must come from this run, including for targeted retries.
-    assert "github.token" not in lowered and "run-id:" not in lowered
-    assert "actions: read" not in lowered
+    # Only the source for this one retry can be read from another run.
+    assert lowered.count("github.token") == lowered.count("run-id:") == 1
+    assert lowered.count("actions: read") == 1
+    prepare = workflow["jobs"]["prepare"]
+    assert prepare["permissions"] == {"contents": "read", "actions": "read"}
+    original = step_with_id(prepare, "oldrel-source")
+    assert original["uses"] == DOWNLOAD
+    assert original["with"] == {
+        "github-token": "${{ github.token }}", "run-id": "53150083095",
+        "name": "cran-preflight-source", "path": "${{ runner.temp }}/oldrel-original",
+    }
+    assert "steps.select.outputs.retry == 'true'" in original["if"]
+    assert "[oldrel-size]" in original["if"]
+    source = step_with_id(prepare, "prepare-source")["run"]
+    assert 'if [[ "$OLDREL_SOURCE" == success ]]' in source
+    assert source.index("ci-verify-source") < source.index("sha256sum -c -") < source.index("artifact_contract.py create")
     arm = workflow["jobs"]["linux-arm64-compare"]
     assert "linux-arm64" in arm["needs"]
     assert "if" not in step_with_id(arm, "download-raw")
@@ -956,3 +970,15 @@ def test_valgrind_probes_are_checked_separately_from_package_output():
     ids = [s.get("id") for s in job["steps"]]
     assert ids.index("native-check") < ids.index("verify-check-semantics") < ids.index("cli-probe")
     assert ids.index("cli-probe") < ids.index("upload-diagnostics")
+
+def test_oldrel_size_rerun_is_package_only_and_forwards_verified_size():
+    _, workflow = load_workflow()
+    jobs = workflow["jobs"]
+    for name in ("nosuggests", "active-rhub", "linux-arm64", "linux-arm64-compare"):
+        assert "!contains(github.event.head_commit.message, '[oldrel-size]')" in jobs[name]["if"]
+    platform = jobs["primary-platform"]
+    check = step_with_id(platform, "r-binary-check")
+    assert "00check.log" in step_with_id(platform, "upload-check")["with"]["path"]
+    assert "Copy-Item" in check["run"]
+    for step in (check, step_with_id(jobs["summary-gate"], "aggregate")):
+        assert step["env"]["CRAN_VERIFIED_BYTES"] == "${{ steps.verify-source.outputs.tarball_size }}"

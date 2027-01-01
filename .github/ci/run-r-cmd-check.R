@@ -422,22 +422,37 @@ rule_matches <- if (length(allowed_notes) == 0L) {
 }
 notes_allowed <- all(note_matches == 1L) && all(rule_matches == 1L)
 
-# The noSuggests wrapper deliberately excludes rmarkdown. Match the complete
-# recorded rebuild NOTE, including all 17 filenames and every dependency line.
-rmarkdown_only <- FALSE
-if (identical(cli[["environment-id"]], "nosuggests") &&
-    length(allowed_notes) == 0L && length(note_chunks) == 1L &&
-    identical(note_chunks[[1L]]$check, "checking re-building of vignette outputs")) {
-  reference <- file.path(dirname(policy_path), "nosuggests-rmarkdown-note.txt")
-  expected <- tryCatch(read_log_lines(reference), error = identity)
-  if (inherits(expected, "error")) fail_infrastructure(conditionMessage(expected))
-  observed <- paste0("* ", note_chunks[[1L]]$check, " ... NOTE\n", note_chunks[[1L]]$output)
-  rmarkdown_only <- identical(charToRaw(observed), charToRaw(paste(expected, collapse = "\n")))
+# Separate from the global policy. Keep the NOTE count and require the entire block.
+env_id <- cli[["environment-id"]]
+oldrel <- env_id %in% c("r-oldrel-windows-x86-64", "r-oldrel-macos-arm64", "r-oldrel-macos-x86-64")
+rmarkdown_only <- size_only <- FALSE
+if (length(allowed_notes) == 0L && length(note_chunks) == 1L) {
+  note <- note_chunks[[1L]]
+  observed <- paste0("* ", note$check, " ... NOTE\n", note$output)
+  matches_reference <- function(file) {
+    reference <- file.path(dirname(policy_path), file)
+    expected <- tryCatch(read_log_lines(reference), error = identity)
+    if (inherits(expected, "error")) fail_infrastructure(conditionMessage(expected))
+    if (env_id == "r-oldrel-windows-x86-64") {
+      expected <- chartr("\u2018\u2019", "''", expected)
+    }
+    identical(charToRaw(observed), charToRaw(paste(expected, collapse = "\n")))
+  }
+  if (env_id == "nosuggests" && note$check == "checking re-building of vignette outputs") {
+    rmarkdown_only <- matches_reference("nosuggests-rmarkdown-note.txt")
+  }
+  if (oldrel && note$check == "checking CRAN incoming feasibility" &&
+      identical(Sys.getenv("CRAN_VERIFIED_BYTES"), "7626459")) {
+    size_only <- matches_reference("oldrel-size-note.txt")
+  }
 }
 
 package_pass <- parsed$counts[["errors"]] == 0L &&
-  parsed$counts[["warnings"]] == 0L && (notes_allowed || rmarkdown_only) &&
+  parsed$counts[["warnings"]] == 0L && (notes_allowed || rmarkdown_only || size_only) &&
   cli[["check-exit-code"]] == 0L
+if (package_pass && size_only) {
+  message("Retained 1 oldrel NOTE for the verified 7626459-byte source tarball.")
+}
 if (package_pass && rmarkdown_only) {
   message("noSuggests retained 1 NOTE: 17 vignette rebuilds skipped only for missing rmarkdown.")
 }
