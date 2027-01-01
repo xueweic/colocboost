@@ -245,7 +245,9 @@ def prepare_source(
 ) -> dict:
     repository = _require_repository(repository_value)
     output = _require_output_directory(output_value, repository)
-    head = _require_exact_clean_head(repository, event_sha)
+    # Manual runs build the separately pinned main checkout under the CI event.
+    source_sha = os.environ.get("CRAN_MAIN_SHA") or event_sha
+    head = _require_exact_clean_head(repository, source_sha)
     r_binary, pixi_prefix = _require_pixi_r()
     pandoc_directory = _require_pixi_pandoc(pixi_prefix)
 

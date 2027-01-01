@@ -345,3 +345,21 @@ def test_prepare_rejects_pandoc_outside_the_declared_pixi_prefix(tmp_path):
     assert completed.returncode != 0
     assert "Pandoc" in completed.stderr
     assert not list(output_directory.iterdir())
+
+@pytest.mark.skipif(os.name == "nt", reason="prepare source runs on Ubuntu")
+def test_dispatch_pins_main_separately_from_ci_commit(tmp_path, monkeypatch):
+    repository, head = create_repository(tmp_path)
+    prefix = create_fake_r(tmp_path)
+    output = tmp_path / "source-output"
+    output.mkdir()
+    github_output = tmp_path / "github-output"
+    monkeypatch.setenv("CRAN_MAIN_SHA", "e" * 40)
+    mismatch = run_prepare(repository, output, "f" * 40, github_output, prefix)
+    assert mismatch.returncode != 0 and not list(output.iterdir())
+    monkeypatch.setenv("CRAN_MAIN_SHA", head)
+    completed = run_prepare(repository, output, "f" * 40, github_output, prefix)
+    assert completed.returncode == 0, completed.stderr
+    metadata = json.loads((output / "source-metadata.json").read_text())
+    assert metadata["source_sha"] == head
+    assert metadata["event_sha"] == "f" * 40
+    assert parse_github_outputs(github_output)["source_sha"] == head

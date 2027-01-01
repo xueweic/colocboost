@@ -1,5 +1,5 @@
 name: CRAN-like preflight
-run-name: ${{ contains(github.event.head_commit.message, '[retry-ci]') && 'Targeted CI retry' || 'CRAN-like preflight' }} · ${{ github.ref_name }}
+run-name: ${{ contains(github.event.head_commit.message, '[retry-ci]') && 'Targeted CI retry' || 'CRAN-like preflight' }} · ${{ github.event_name == 'workflow_dispatch' && 'main' || github.ref_name }}
 
 "on":
   push:
@@ -68,16 +68,32 @@ jobs:
           RETRY_CI: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[retry-ci]') && !contains(github.event.head_commit.message, '[full-cran]') }}
         run: pixi run --locked python -B .github/ci/select_matrix.py >> "$GITHUB_OUTPUT"
 
+      - name: Pin the fork's main for manual checks
+        id: main-source
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: refs/heads/main
+          path: .cran-main
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Build the source artifact once
         id: prepare-source
         env:
           EVENT_SHA: ${{ github.sha }}
+          CRAN_MAIN_SHA: ${{ steps.main-source.outputs.commit }}
         run: |
           set -euo pipefail
+          source_dir="$GITHUB_WORKSPACE"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            source_dir="$GITHUB_WORKSPACE/.cran-main"
+            echo "Checking $GITHUB_REPOSITORY@${CRAN_MAIN_SHA:?missing main commit} (main)" >> "$GITHUB_STEP_SUMMARY"
+          fi
           source_output_dir="$RUNNER_TEMP/cran-preflight-source"
           mkdir "$source_output_dir"
           pixi run --locked --environment local-r45 ci-prepare-source \
-            "$GITHUB_WORKSPACE" \
+            "$source_dir" \
             "$source_output_dir" \
             "$EVENT_SHA" \
             "$GITHUB_OUTPUT"
@@ -2711,19 +2727,20 @@ jobs:
         id: verify-source
         continue-on-error: true
         env:
+          SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
           EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           pixi run --locked ci-verify-source \
             "$RUNNER_TEMP/cran-preflight-source-download" \
-            "$EVENT_SHA" \
+            "$SOURCE_SHA" \
             "$EVENT_SHA" \
             "$GITHUB_OUTPUT"
 
       - name: Aggregate all 60 manifest-declared results
         id: aggregate
         env:
-          EXPECTED_SOURCE_SHA: ${{ github.sha }}
+          EXPECTED_SOURCE_SHA: ${{ needs.prepare.outputs.source_sha }}
           EXPECTED_EVENT_SHA: ${{ github.sha }}
           EXPECTED_TARBALL_SHA256: ${{ steps.verify-source.outputs.tarball_sha256 }}
           RESULTS_ROOT: ${{ runner.temp }}/cran-preflight-results

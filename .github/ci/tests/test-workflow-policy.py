@@ -391,6 +391,14 @@ def test_all_actions_are_immutable_allowlisted_and_checkout_is_safe():
             assert re.search(r"@[0-9a-f]{40}$", step["uses"])
 
         checkout_steps = steps_using(job, CHECKOUT)
+        if job is workflow["jobs"]["prepare"]:
+            package = checkout_steps.pop(1)
+            assert package["id"] == "main-source"
+            assert package["if"] == "${{ github.event_name == 'workflow_dispatch' }}"
+            assert package["with"] == {
+                "ref": "refs/heads/main", "path": ".cran-main",
+                "fetch-depth": 1, "persist-credentials": False,
+            }
         assert len(checkout_steps) == 1
         assert checkout_steps[0]["with"] == {
             "ref": "${{ github.sha }}",
@@ -752,7 +760,13 @@ def test_prepare_builds_one_source_with_local_r45_and_uploads_only_its_contract(
         for step in run_steps
     )
     source = step_with_id(prepare, "prepare-source")
-    assert source["env"] == {"EVENT_SHA": "${{ github.sha }}"}
+    assert source["env"] == {
+        "EVENT_SHA": "${{ github.sha }}",
+        "CRAN_MAIN_SHA": "${{ steps.main-source.outputs.commit }}",
+    }
+    assert 'source_dir="$GITHUB_WORKSPACE"' in source["run"]
+    assert 'source_dir="$GITHUB_WORKSPACE/.cran-main"' in source["run"]
+    assert '"$source_dir"' in source["run"] and '${CRAN_MAIN_SHA:?' in source["run"]
     assert "retry_source.py" not in source["run"] and "if" not in source
     assert "pixi run --locked --environment local-r45 ci-prepare-source" in source["run"]
     assert '"$EVENT_SHA"' in source["run"]
@@ -785,7 +799,11 @@ def test_summary_downloads_without_flattening_and_verifies_raw_tarball_bytes():
 
     verify = step_with_id(summary, "verify-source")
     assert verify["continue-on-error"] is True
-    assert verify["env"] == {"EVENT_SHA": "${{ github.sha }}"}
+    assert verify["env"] == {
+        "SOURCE_SHA": "${{ needs.prepare.outputs.source_sha }}",
+        "EVENT_SHA": "${{ github.sha }}",
+    }
+    assert verify["run"].index('"$SOURCE_SHA"') < verify["run"].index('"$EVENT_SHA"')
     assert "ci-verify-source" in verify["run"]
     assert '"$RUNNER_TEMP/cran-preflight-source-download"' in verify["run"]
     assert '"$GITHUB_OUTPUT"' in verify["run"]
@@ -795,6 +813,8 @@ def test_summary_downloads_without_flattening_and_verifies_raw_tarball_bytes():
     aggregate = step_with_id(summary, "aggregate")
     assert "continue-on-error" not in aggregate
     assert "ci-summary" in aggregate["run"]
+    assert aggregate["env"]["EXPECTED_SOURCE_SHA"] == "${{ needs.prepare.outputs.source_sha }}"
+    assert aggregate["env"]["EXPECTED_EVENT_SHA"] == "${{ github.sha }}"
     assert aggregate["env"]["EXPECTED_TARBALL_SHA256"] == (
         "${{ steps.verify-source.outputs.tarball_sha256 }}"
     )
