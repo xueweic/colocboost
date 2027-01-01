@@ -236,7 +236,7 @@ boost_check_update_jk_nofocal <- function(cb_model, cb_model_para, cb_data) {
           jk_equiv_corr = jk_equiv_corr,
           jk_equiv_loglik = jk_equiv_loglik
         )
-        pos_similar <- pos_not[which(colSums(change_each_pair) != 0)]
+        pos_similar <- pos_not_coloc[which(colSums(change_each_pair) != 0)]
         # -- we only need to update paired Y_i at jk_i with higher change of loglikelihood
         data_update <- cb_data$data[pos.update]
         change_res_each <- lapply(1:length(jk_each), function(ii) {

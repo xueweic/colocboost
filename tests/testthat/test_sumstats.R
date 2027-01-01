@@ -601,6 +601,23 @@ test_that("standardized beta and SE inputs recover the same Z and CoS with var_y
   expect_equal(result$cos_details$cos_npc, ref$cos_details$cos_npc)
 })
 
+test_that("only isolated outcomes in the delayed subset update at their own peaks", {
+  # At global SNP 1, outcomes 2, 3 and 5 are delayed. Only 2 and 5 share a peak.
+  r <- list(c(.5, 0, 0, 0), c(.49, .5, 0, 0), c(.49, 0, .5, 0),
+            c(.1, 0, 0, .5), c(.49, .5, 0, 0))
+  models <- lapply(r, function(x) {
+    list(correlation = x, change_loglike = x^2 / max(x^2), res = 100 * x, beta = numeric(4))
+  })
+  data <- list(dict = 1:5, data = lapply(r, function(x) {
+    list(XtX = diag(4), XtY = 100 * x, YtY = 100, N = 101, ref_label = "LD")
+  }))
+  para <- list(L = 5, update_y = rep(1, 5), coloc_thresh = 0.9,
+               prioritize_jkstar = TRUE, jk_equiv_corr = 0.8, jk_equiv_loglik = 1)
+  update <- boost_check_update_jk_nofocal(models, para, data)$update_temp
+  expect_equal(update$update_status, c(0, 0, -1, 0, 0))
+  expect_equal(update$real_update_jk, c(NA, NA, 3, NA, NA))
+})
+
 test_that("focal proxy selection uses only variants observed in the focal LD panel", {
   # Global SNP4 is missing in the other trait. SNP4 and SNP2 are local columns 3 and 1.
   ld <- diag(3)
