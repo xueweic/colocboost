@@ -19,11 +19,13 @@ RETRY = {
 }
 
 
-def select(retry, light=False, oldrel=False):
+def select(retry, light=False, oldrel=False, arm_nosuggests=False):
     matrices = yaml.safe_load(Path(__file__).with_name("runner-matrices.yml").read_text())
     if set(matrices) != set(RETRY):
         raise ValueError("inconsistent runner groups")
     targets = RETRY
+    if arm_nosuggests and not oldrel:
+        raise ValueError("the ARM + noSuggests retry requires the verified oldrel source")
     if oldrel:
         if not retry or light:
             raise ValueError("oldrel size retry must run separately")
@@ -31,6 +33,8 @@ def select(retry, light=False, oldrel=False):
         targets["primary-platform"] = {
             "r-oldrel-windows-x86-64", "r-oldrel-macos-arm64", "r-oldrel-macos-x86-64",
         }
+        if arm_nosuggests:
+            targets["primary-platform"] = {"r-oldrel-macos-arm64"}
     elif retry and light:
         # noSuggests is a standalone job, outside the matrix.
         targets = {name: set() for name in RETRY}
@@ -60,5 +64,6 @@ if __name__ == "__main__":
     for key, matrix in select(
         retry == "true", os.environ.get("LIGHT_RETRY") == "true",
         os.environ.get("OLDREL_SIZE_RETRY") == "true",
+        os.environ.get("ARM_NOSUGGESTS") == "true",
     ):
         print(f"{key}={json.dumps(matrix, separators=(',', ':'))}")

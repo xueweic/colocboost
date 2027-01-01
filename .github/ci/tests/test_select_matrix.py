@@ -62,3 +62,17 @@ def test_size_retry_only_rechecks_three_platform_packages():
     ]
     assert all(row["unit_enabled"] is False for row in platform)
     assert all(json.loads(v) == [] for v in groups.values())
+
+
+def test_arm_nosuggests_retry_only_selects_oldrel_arm_package():
+    ci = Path(__file__).resolve().parents[1]
+    raw = subprocess.check_output(
+        [sys.executable, "-B", ci / "select_matrix.py"],
+        env=dict(os.environ, RETRY_CI="true", OLDREL_SIZE_RETRY="true", ARM_NOSUGGESTS="true"),
+        text=True,
+    )
+    groups = dict(line.split("=", 1) for line in raw.splitlines())
+    assert groups.pop("retry") == "true"
+    rows = json.loads(groups.pop("primary_platform"))
+    assert [(r["environment_id"], r["unit_enabled"]) for r in rows] == [("r-oldrel-macos-arm64", False)]
+    assert all(json.loads(v) == [] for v in groups.values())

@@ -664,9 +664,14 @@ def test_nosuggests_proves_runtime_policy_installed_tests_and_native_log():
     assert "ci-package-result" in native["run"]
     assert "testthat.Rout" in text
     assert 'cp "$DIAGNOSTIC_DIR/00check.log" "$RESULT_DIR/package-check/00check.log"' in native["run"]
-    upload = step_with_id(job, "upload-check")["with"]["path"].splitlines()
-    assert upload == ["${{ runner.temp }}/nosuggests-results/package-check/" + name
-                      for name in ("result.json", "00check.log")]
+    # A single directory avoids host/container conversion of multi-line action inputs.
+    assert step_with_id(job, "upload-check")["with"]["path"] == (
+        "${{ runner.temp }}/nosuggests-results/package-check"
+    )
+    check = step_with_id(job, "finalize-check")["run"]
+    assert 'test -s "$RESULT_DIR/package-check/result.json"' in check
+    assert 'test -s "$RESULT_DIR/package-check/00check.log"' in check
+    assert 'cmp "$DIAGNOSTIC_DIR/00check.log" "$RESULT_DIR/package-check/00check.log"' in check
     assert "devtools" not in job["env"]
 
 
@@ -953,7 +958,8 @@ def test_light_retry_targets_m1mac_and_nosuggests_only():
     retry = "contains(github.event.head_commit.message, '[retry-ci]')"
     assert light in step_with_id(jobs["prepare"], "select")["env"]["LIGHT_RETRY"]
     assert retry in jobs["primary-platform"]["if"]
-    assert f"{retry} && {light}" in jobs["nosuggests"]["if"]
+    oldrel = "contains(github.event.head_commit.message, '[oldrel-size]')"
+    assert f"{retry} && (({light} && !{oldrel})" in jobs["nosuggests"]["if"]
     for name in ("active-rhub", "linux-arm64", "linux-arm64-compare"):
         assert f"{retry} && !{light}" in jobs[name]["if"]
 
@@ -982,3 +988,14 @@ def test_oldrel_size_rerun_is_package_only_and_forwards_verified_size():
     assert "Copy-Item" in check["run"]
     for step in (check, step_with_id(jobs["summary-gate"], "aggregate")):
         assert step["env"]["CRAN_VERIFIED_BYTES"] == "${{ steps.verify-source.outputs.tarball_size }}"
+
+def test_arm_nosuggests_retry_stays_on_verified_oldrel_source():
+    _, workflow = load_workflow()
+    jobs = workflow["jobs"]
+    marker = "contains(github.event.head_commit.message, '[arm-nosuggests]')"
+    oldrel = "contains(github.event.head_commit.message, '[oldrel-size]')"
+    assert marker in step_with_id(jobs["prepare"], "select")["env"]["ARM_NOSUGGESTS"]
+    assert f"({oldrel} && {marker})" in jobs["nosuggests"]["if"]
+    assert oldrel in step_with_id(jobs["prepare"], "oldrel-source")["if"]
+    for name in ("active-rhub", "linux-arm64", "linux-arm64-compare"):
+        assert "!" + oldrel in jobs[name]["if"]
