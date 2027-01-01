@@ -3,7 +3,7 @@ run-name: ${{ contains(github.event.head_commit.message, '[retry-ci]') && 'Targe
 
 "on":
   push:
-    branches: [codex/full-cran-audit-a6dc3f6]
+    branches: [cran-ci]
   workflow_dispatch:
 
 permissions:
@@ -25,7 +25,6 @@ concurrency:
 jobs:
   prepare:
     if: ${{ github.repository == 'xueweic/colocboost' }}
-    permissions: {contents: read, actions: read}
     timeout-minutes: 20
     runs-on: ubuntu-24.04
     outputs:
@@ -69,29 +68,14 @@ jobs:
           RETRY_CI: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[retry-ci]') && !contains(github.event.head_commit.message, '[full-cran]') }}
         run: pixi run --locked python -B .github/ci/select_matrix.py >> "$GITHUB_OUTPUT"
 
-      - name: Download verified prior source for retry
-        if: ${{ steps.select.outputs.retry == 'true' }}
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: cran-preflight-source
-          path: ${{ runner.temp }}/cran-prior-source
-          github-token: ${{ github.token }}
-          run-id: '52990411859'
-
       - name: Build the source artifact once
         id: prepare-source
         env:
-          RETRY_CI: ${{ steps.select.outputs.retry }}
           EVENT_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           source_output_dir="$RUNNER_TEMP/cran-preflight-source"
           mkdir "$source_output_dir"
-          if [ "$RETRY_CI" = true ]; then
-            pixi run --locked python -B .github/ci/retry_source.py \
-              "$RUNNER_TEMP/cran-prior-source" "$source_output_dir" "$EVENT_SHA" "$GITHUB_OUTPUT"
-            exit 0
-          fi
           pixi run --locked --environment local-r45 ci-prepare-source \
             "$GITHUB_WORKSPACE" \
             "$source_output_dir" \
@@ -2345,7 +2329,7 @@ jobs:
           fi
 
   linux-arm64:
-    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]'))) && github.repository == 'xueweic/colocboost' }}
+    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && ((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]'))) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[retry-ci]') && !contains(github.event.head_commit.message, '[light]'))) && github.repository == 'xueweic/colocboost' }}
     timeout-minutes: 60
     needs: prepare
     runs-on: ${{ matrix.runner }}
@@ -2481,7 +2465,6 @@ jobs:
 
   linux-arm64-compare:
     if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && ((github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[full-cran]'))) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[retry-ci]') && !contains(github.event.head_commit.message, '[light]'))) && github.repository == 'xueweic/colocboost' }}
-    permissions: {contents: read, actions: read}
     timeout-minutes: 20
     needs: [prepare, linux-arm64]
     runs-on: ubuntu-24.04
@@ -2500,35 +2483,15 @@ jobs:
           activate-environment: false
       - name: Download current ARM comparison evidence
         id: download-raw
-        if: ${{ needs.prepare.outputs.retry != 'true' }}
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
           pattern: cran-preflight-linux-arm64-raw-*
           path: ${{ runner.temp }}/linux-arm64-raw
           merge-multiple: false
-      - name: Download verified prior amd64 evidence for retry
-        if: ${{ needs.prepare.outputs.retry == 'true' }}
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: cran-preflight-linux-arm64-raw-amd64
-          path: ${{ runner.temp }}/linux-arm64-raw/cran-preflight-linux-arm64-raw-amd64
-          github-token: ${{ github.token }}
-          run-id: '52990411859'
-
-      - name: Download verified prior arm64 evidence for retry
-        if: ${{ needs.prepare.outputs.retry == 'true' }}
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: cran-preflight-linux-arm64-raw-arm64
-          path: ${{ runner.temp }}/linux-arm64-raw/cran-preflight-linux-arm64-raw-arm64
-          github-token: ${{ github.token }}
-          run-id: '53025989177'
-
       - name: Compare architectures and produce the sole result
         id: compare
         continue-on-error: true
         env:
-          RETRY_CI: ${{ needs.prepare.outputs.retry }}
           ROOT: ${{ runner.temp }}/linux-arm64-raw
           RESULT: ${{ runner.temp }}/linux-arm64-result/result.json
           EVIDENCE: ${{ runner.temp }}/linux-arm64-result/comparison.json
@@ -2539,9 +2502,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$(dirname "$RESULT")"
-          flags=()
-          if [ "$RETRY_CI" = true ]; then flags+=(--archived-arm64); fi
-          pixi run --locked python -B .github/ci/compare_arm_pair.py "${flags[@]}" \
+          pixi run --locked python -B .github/ci/compare_arm_pair.py \
             --amd64 "$ROOT/cran-preflight-linux-arm64-raw-amd64/raw.json" \
             --arm64 "$ROOT/cran-preflight-linux-arm64-raw-arm64/raw.json" \
             --result "$RESULT" --evidence "$EVIDENCE" --source-sha "$SOURCE_SHA" \

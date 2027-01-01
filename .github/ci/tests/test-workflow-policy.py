@@ -50,7 +50,7 @@ def test_triggers_permissions_concurrency_and_job_inventory_are_exact():
     _, workflow = load_workflow()
 
     assert workflow["on"] == {
-        "push": {"branches": ["codex/full-cran-audit-a6dc3f6"]},
+        "push": {"branches": ["cran-ci"]},
         "workflow_dispatch": None,
     }
     assert workflow["permissions"] == {"contents": "read"}
@@ -752,8 +752,8 @@ def test_prepare_builds_one_source_with_local_r45_and_uploads_only_its_contract(
         for step in run_steps
     )
     source = step_with_id(prepare, "prepare-source")
-    assert source["env"] == {"EVENT_SHA": "${{ github.sha }}", "RETRY_CI": "${{ steps.select.outputs.retry }}"}
-    assert "python -B .github/ci/retry_source.py" in source["run"]
+    assert source["env"] == {"EVENT_SHA": "${{ github.sha }}"}
+    assert "retry_source.py" not in source["run"] and "if" not in source
     assert "pixi run --locked --environment local-r45 ci-prepare-source" in source["run"]
     assert '"$EVENT_SHA"' in source["run"]
     assert '"$GITHUB_OUTPUT"' in source["run"]
@@ -835,25 +835,13 @@ def test_summary_publication_and_explicit_outcome_gate_run_after_failures():
 def test_workflow_has_no_write_credentials_or_untrusted_context_in_shell():
     text, workflow = load_workflow()
     lowered = text.lower()
-    assert lowered.count("github.token") == 3
-    for name, artifact, run in (
-        ("prepare", "cran-preflight-source", "52990411859"),
-        ("linux-arm64-compare", "cran-preflight-linux-arm64-raw-amd64", "52990411859"),
-        ("linux-arm64-compare", "cran-preflight-linux-arm64-raw-arm64", "53025989177"),
-    ):
-        job = workflow["jobs"][name]
-        assert job["permissions"] == {"contents": "read", "actions": "read"}
-        prior, = [s for s in job["steps"] if "github-token" in s.get("with", {})
-                  and s["with"]["name"] == artifact]
-        if name == "linux-arm64-compare":
-            assert prior["with"]["path"] == "${{ runner.temp }}/linux-arm64-raw/" + artifact
-            assert "retry != 'true'" in step_with_id(job, "download-raw")["if"]
-            assert "--archived-arm64" in step_with_id(job, "compare")["run"]
-        assert prior["uses"] == DOWNLOAD
-        assert prior["with"]["github-token"] == "${{ github.token }}"
-        assert prior["with"]["run-id"] == run
-        assert prior["with"]["name"] == artifact
-        assert "retry == 'true'" in prior["if"]
+    # All artifacts must come from this run, including for targeted retries.
+    assert "github.token" not in lowered and "run-id:" not in lowered
+    assert "actions: read" not in lowered
+    arm = workflow["jobs"]["linux-arm64-compare"]
+    assert "linux-arm64" in arm["needs"]
+    assert "if" not in step_with_id(arm, "download-raw")
+    assert "archived-arm64" not in step_with_id(arm, "compare")["run"]
 
     for forbidden in (
         "pull_request_target",
@@ -873,12 +861,12 @@ def test_workflow_has_no_write_credentials_or_untrusted_context_in_shell():
 def test_runtime_split_triggers_are_explicit_and_branch_scoped():
     ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text())
     ci_on = ci.get("on", ci.get(True))
-    assert ci_on["push"] == {"branches": ["codex/full-cran-audit-a6dc3f6"]}
+    assert ci_on["push"] == {"branches": ["cran-ci"]}
     assert "pull_request" in ci_on
 
     _, workflow = load_workflow()
     assert workflow["on"] == {
-        "push": {"branches": ["codex/full-cran-audit-a6dc3f6"]},
+        "push": {"branches": ["cran-ci"]},
         "workflow_dispatch": None,
     }
 
@@ -918,7 +906,7 @@ def test_retry_is_separate_and_does_not_claim_full_coverage():
     assert "[retry-ci]" in workflow["concurrency"]["group"]
     assert "!contains(github.event.head_commit.message, '[retry-ci]')" in workflow["jobs"]["mkl"]["if"]
     for name, job in workflow["jobs"].items():
-        if name in {"primary-platform", "active-rhub", "linux-arm64-compare", "nosuggests"}:
+        if name in {"primary-platform", "active-rhub", "linux-arm64", "linux-arm64-compare", "nosuggests"}:
             assert "[retry-ci]" in job["if"]
         elif name not in {"prepare", "mkl"}:
             assert "[retry-ci]" not in job["if"] and "[full-cran]" in job["if"]
@@ -932,7 +920,7 @@ def test_light_retry_targets_m1mac_and_nosuggests_only():
     assert light in step_with_id(jobs["prepare"], "select")["env"]["LIGHT_RETRY"]
     assert retry in jobs["primary-platform"]["if"]
     assert f"{retry} && {light}" in jobs["nosuggests"]["if"]
-    for name in ("active-rhub", "linux-arm64-compare"):
+    for name in ("active-rhub", "linux-arm64", "linux-arm64-compare"):
         assert f"{retry} && !{light}" in jobs[name]["if"]
 
 

@@ -15,7 +15,7 @@ RETRY = {
     },
     "remaining-docker": set(),
     "active-rhub": {"valgrind"},
-    "linux-arm64": set(),
+    "linux-arm64": {"amd64", "arm64"},
 }
 
 

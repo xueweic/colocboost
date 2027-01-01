@@ -2,7 +2,7 @@ name: Continuous Integration
 
 on:
   push:
-    branches: [codex/full-cran-audit-a6dc3f6]
+    branches: [cran-ci]
   pull_request:
     paths-ignore:
       - .github/*

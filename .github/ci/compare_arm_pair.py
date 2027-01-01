@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import stat
@@ -13,7 +12,6 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from retry_source import AMD64_SHA256, ARCHIVE_SHA256, ARM64_EVENT, ARM64_SHA256, PRIOR_SHA
 from result_contract import finalize, write_provisional
 
 ARM_INDEX = "ghcr.io/r-devel/rcheckserver/ubuntu@sha256:74f3781764e90b6c4bf8e300c788b0f853e867289585f020dd3b842180c08bf6"
@@ -62,7 +60,6 @@ def compare_pair(
     event_sha: str,
     tarball_sha256: str,
     expected_index: str = ARM_INDEX,
-    archived_arm64: bool = False,
 ) -> Mapping[str, Any]:
     amd64 = _load(amd64_path)
     arm64 = _load(arm64_path)
@@ -75,19 +72,7 @@ def compare_pair(
             errors.append(f"{label} evidence fields differ: missing={missing}, extra={extra}")
         if document.get("environment_id") != "linux-arm64":
             errors.append(f"{label} environment identity is not linux-arm64")
-        expected_event = event_sha
-        if label == "amd64" and source_sha == PRIOR_SHA and event_sha != source_sha:
-            # Reuse the byte-exact native proof only with its original source and image.
-            if (tarball_sha256 != ARCHIVE_SHA256 or
-                    hashlib.sha256(Path(amd64_path).read_bytes()).hexdigest() != AMD64_SHA256):
-                errors.append("incorrect archived amd64 evidence or source")
-            expected_event = PRIOR_SHA
-        if label == "arm64" and archived_arm64:
-            if (source_sha != PRIOR_SHA or tarball_sha256 != ARCHIVE_SHA256 or
-                    hashlib.sha256(Path(arm64_path).read_bytes()).hexdigest() != ARM64_SHA256):
-                errors.append("incorrect archived arm64 evidence or source")
-            expected_event = ARM64_EVENT
-        for key, expected_value in (("source_sha", source_sha), ("event_sha", expected_event), ("tarball_sha256", tarball_sha256)):
+        for key, expected_value in (("source_sha", source_sha), ("event_sha", event_sha), ("tarball_sha256", tarball_sha256)):
             if document.get(key) != expected_value:
                 errors.append(f"{label} {key} does not match shared identity")
         if document.get("architecture") != label:
@@ -158,7 +143,6 @@ def main(argv=None) -> int:
     parser.add_argument("--event-sha", required=True)
     parser.add_argument("--tarball-sha256", required=True)
     parser.add_argument("--expected-index", default=ARM_INDEX)
-    parser.add_argument("--archived-arm64", action="store_true")
     args = parser.parse_args(argv)
     try:
         comparison = compare_pair(**vars(args))

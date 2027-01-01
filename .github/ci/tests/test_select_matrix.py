@@ -10,7 +10,7 @@ import yaml
 def test_workflow_selects_original_rows_and_preserves_full_inventory():
     ci = Path(__file__).resolve().parents[1]
     groups = yaml.safe_load((ci / "runner-matrices.yml").read_text())
-    for retry, sizes in [("false", (6, 8, 4, 11, 2)), ("true", (0, 5, 0, 1, 0))]:
+    for retry, sizes in [("false", (6, 8, 4, 11, 2)), ("true", (0, 5, 0, 1, 2))]:
         output = subprocess.check_output(
             [sys.executable, "-B", ci / "select_matrix.py"],
             env=dict(os.environ, RETRY_CI=retry), text=True,
@@ -21,7 +21,7 @@ def test_workflow_selects_original_rows_and_preserves_full_inventory():
         if retry == "true":
             assert json.loads(rows["active_rhub"])[0]["environment_id"] == "valgrind"
             assert json.loads(rows["remaining_docker"]) == []
-            assert json.loads(rows["linux_arm64"]) == []
+            assert json.loads(rows["linux_arm64"]) == groups["linux-arm64"]
             assert "m1mac" in {r["environment_id"] for r in json.loads(rows["primary_platform"])}
             assert {r["environment_id"] for r in json.loads(rows["primary_platform"]) if r["unit_enabled"]} == {
                 f"r-{version}-macos-{arch}" for version in ["release", "oldrel"] for arch in ["arm64", "x86-64"]

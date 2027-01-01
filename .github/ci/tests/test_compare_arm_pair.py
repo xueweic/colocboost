@@ -84,52 +84,16 @@ def test_workflow_cli_records_both_results(tmp_path, exit_code):
     assert json.loads((tmp_path / "result.json").read_text())["status"] == ("fail" if exit_code else "pass")
 
 
-def test_retry_requires_original_amd64_bytes_and_matching_arm_source(tmp_path, monkeypatch):
-    import hashlib
-    import compare_arm_pair as pair
-    from retry_source import PRIOR_SHA, ARCHIVE_SHA256
-
-    a, b = tmp_path / "a.json", tmp_path / "b.json"
-    event = "f" * 40
-    write(a, child("amd64", PRIOR_SHA, PRIOR_SHA, ARCHIVE_SHA256))
-    write(b, child("arm64", PRIOR_SHA, event, ARCHIVE_SHA256))
-    monkeypatch.setattr(pair, "AMD64_SHA256", hashlib.sha256(a.read_bytes()).hexdigest())
-
-    def errors(name):
-        return compare_pair(a, b, result_path=tmp_path / (name + ".json"),
-                            evidence_path=tmp_path / (name + "-proof.json"),
-                            source_sha=PRIOR_SHA, event_sha=event,
-                            tarball_sha256=ARCHIVE_SHA256)["errors"]
-
-    assert not errors("valid")
-    write(b, child("arm64", PRIOR_SHA, PRIOR_SHA, ARCHIVE_SHA256))
-    assert errors("stale-arm")
-    write(b, child("arm64", PRIOR_SHA, event, ARCHIVE_SHA256))
-    a.write_bytes(a.read_bytes() + b"\n")
-    assert errors("altered-amd")
-
-
-def test_archived_pair_requires_both_original_hashes_and_events(tmp_path, monkeypatch):
-    import hashlib
-    import compare_arm_pair as pair
-    from retry_source import PRIOR_SHA, ARCHIVE_SHA256
-
-    a, b = tmp_path / "amd", tmp_path / "arm"
-    write(a, child("amd64", PRIOR_SHA, PRIOR_SHA, ARCHIVE_SHA256))
-    arm_event = "93c581aeb05e16dc48b5152b8dcb666c45fcefbe"
-    write(b, child("arm64", PRIOR_SHA, arm_event, ARCHIVE_SHA256))
-    for name, path in (("AMD64_SHA256", a), ("ARM64_SHA256", b)):
-        monkeypatch.setattr(pair, name, hashlib.sha256(path.read_bytes()).hexdigest(), raising=False)
-
-    def errors(name):
-        return compare_pair(a, b, result_path=tmp_path / (name + ".json"),
-                            evidence_path=tmp_path / (name + "-proof.json"),
-                            source_sha=PRIOR_SHA, event_sha="f" * 40,
-                            tarball_sha256=ARCHIVE_SHA256, archived_arm64=True)["errors"]
-
-    assert not errors("verified")
-    b.write_bytes(b.read_bytes() + b"\n")
-    assert errors("modified")
-    write(b, child("arm64", PRIOR_SHA, "d" * 40, ARCHIVE_SHA256))
-    monkeypatch.setattr(pair, "ARM64_SHA256", hashlib.sha256(b.read_bytes()).hexdigest())
-    assert errors("unexpected-event")
+@pytest.mark.parametrize("arch", ["amd64", "arm64"])
+@pytest.mark.parametrize("field", ["source_sha", "event_sha", "tarball_sha256"])
+def test_rejects_native_evidence_from_another_run(tmp_path, arch, field):
+    rows = {key: child(key) for key in ("amd64", "arm64")}
+    rows[arch][field] = "e" * len(rows[arch][field])
+    for name, row in rows.items():
+        write(tmp_path / f"{name}.json", row)
+    result = compare_pair(
+        tmp_path / "amd64.json", tmp_path / "arm64.json",
+        result_path=tmp_path / "result.json", evidence_path=tmp_path / "comparison.json",
+        source_sha="a" * 40, event_sha="b" * 40, tarball_sha256="c" * 64,
+    )
+    assert f"{arch} {field} does not match shared identity" in result["errors"]
