@@ -1,6 +1,6 @@
 Package: colocboost
 Type: Package
-Date: 2026-12-31
+Date: 2027-01-01
 Title: Multi-Context Colocalization Analysis for QTL and GWAS Studies
 Version: 1.0.11
 Authors@R: c(
